@@ -337,15 +337,17 @@
       <ul class="space-y-1">
         {#each dups as d (d.id)}
           <li class="flex items-center gap-2">
-            <span class="truncate"
-              >{d.name}{d.phone ? ` · ${d.phone}` : ''}{d.wechat ? ` · 微信 ${d.wechat}` : ''}</span
-            >
+            <span class="truncate">
+              {d.name}{d.phone ? ` · ${d.phone}` : ''}{d.wechat ? ` · 微信 ${d.wechat}` : ''}
+            </span>
             {#if person?.id}
               <button
                 class="link-btn ml-auto shrink-0"
                 style="color: var(--q-warn);"
-                onclick={() => mergeInto(person!.id, d.id, d.name)}>合并过来</button
+                onclick={() => mergeInto(person!.id, d.id, d.name)}
               >
+                合并过来
+              </button>
             {/if}
           </li>
         {/each}
@@ -363,8 +365,10 @@
           style={form.gender === o.code
             ? `background: ${o.color}; color: #fff8ee; box-shadow: none;`
             : ''}
-          onclick={() => (form.gender = form.gender === o.code ? '' : o.code)}>{o.label}</button
+          onclick={() => (form.gender = form.gender === o.code ? '' : o.code)}
         >
+          {o.label}
+        </button>
       {/each}
     </div>
   </div>
@@ -396,14 +400,18 @@
           style={form.grade >= g
             ? 'background: var(--q-theme); color: var(--q-on-theme);'
             : 'background: var(--q-surface-2); color: var(--q-muted); border: 1px solid var(--q-border);'}
-          onclick={() => (form.grade = g)}>{g}</button
+          onclick={() => (form.grade = g)}
         >
+          {g}
+        </button>
       {/each}
       <button
         class="q-btn q-btn--ghost q-btn--sm ml-1"
         title="清除亲密度"
-        onclick={() => (form.grade = 0)}>清除</button
+        onclick={() => (form.grade = 0)}
       >
+        清除
+      </button>
     </div>
   </div>
   <div>
@@ -415,8 +423,10 @@
             class="q-chip q-chip-cat"
             style="--c: {c.color};"
             aria-pressed={selectedCats.includes(c.id)}
-            onclick={() => toggleCat(c.id)}>{c.name}</button
+            onclick={() => toggleCat(c.id)}
           >
+            {c.name}
+          </button>
         {/each}
       </div>
     {:else}
@@ -432,8 +442,10 @@
             class="q-chip q-chip-cat"
             style="--c: {t.color};"
             aria-pressed={selectedTags.includes(t.id)}
-            onclick={() => toggleTag(t.id)}>{t.name}</button
+            onclick={() => toggleTag(t.id)}
           >
+            {t.name}
+          </button>
         {/each}
       </div>
     </div>

@@ -83,8 +83,10 @@
             <div class="min-w-0 flex-1">
               <button
                 class="link-quiet truncate text-sm font-medium"
-                onclick={() => navigate(`/people/${r.person_id}`)}>{r.name}</button
+                onclick={() => navigate(`/people/${r.person_id}`)}
               >
+                {r.name}
+              </button>
               <div class="q-num mt-0.5 truncate text-xs" style="color: var(--q-muted);">
                 {rowMeta(r)}
               </div>

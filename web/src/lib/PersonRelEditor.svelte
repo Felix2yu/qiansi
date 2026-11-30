@@ -211,8 +211,10 @@
           class="q-iconbtn q-iconbtn--border"
           title="取消"
           aria-label="取消"
-          onclick={() => (showAdd = false)}><X size={15} /></button
+          onclick={() => (showAdd = false)}
         >
+          <X size={15} />
+        </button>
       </div>
     </div>
   {/if}
@@ -243,32 +245,38 @@
               title="保存"
               aria-label="保存"
               disabled={busy}
-              onclick={() => saveEdit(r)}><Check size={14} /></button
+              onclick={() => saveEdit(r)}
             >
-            <button class="q-iconbtn !h-8 !w-8" title="取消" aria-label="取消" onclick={cancelEdit}
-              ><X size={14} /></button
-            >
+              <Check size={14} />
+            </button>
+            <button class="q-iconbtn !h-8 !w-8" title="取消" aria-label="取消" onclick={cancelEdit}>
+              <X size={14} />
+            </button>
           </div>
         {:else}
           <div class="flex items-center gap-2">
             <span class="q-badge q-badge--theme shrink-0">{r.type}</span>
             <span class="truncate font-medium">{otherName(r)}</span>
-            {#if r.remark}<span class="truncate text-xs" style="color: var(--q-muted);"
-                >· {r.remark}</span
-              >{/if}
+            {#if r.remark}<span class="truncate text-xs" style="color: var(--q-muted);">
+                · {r.remark}
+              </span>{/if}
             <span class="ml-auto flex shrink-0 items-center gap-0.5">
               <button
                 class="q-iconbtn !h-8 !w-8"
                 title="编辑"
                 aria-label="编辑"
-                onclick={() => startEdit(r)}><Pencil size={14} /></button
+                onclick={() => startEdit(r)}
               >
+                <Pencil size={14} />
+              </button>
               <button
                 class="q-iconbtn !h-8 !w-8"
                 title="删除"
                 aria-label="删除"
-                onclick={() => remove(r)}><Trash2 size={14} /></button
+                onclick={() => remove(r)}
               >
+                <Trash2 size={14} />
+              </button>
             </span>
           </div>
         {/if}

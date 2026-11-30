@@ -180,8 +180,10 @@
                 rel="noreferrer"
                 class="q-iconbtn !h-7 !w-7 shrink-0"
                 title="在货殖里打开"
-                onclick={(e) => e.stopPropagation()}><ExternalLink size={13} /></a
+                onclick={(e) => e.stopPropagation()}
               >
+                <ExternalLink size={13} />
+              </a>
             {/if}
           </button>
         {/each}
@@ -204,7 +206,9 @@
           return;
         }
         onpick(picked);
-      }}>关联所选（{picked.length}）</button
+      }}
     >
+      关联所选（{picked.length}）
+    </button>
   {/snippet}
 </Modal>

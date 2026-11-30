@@ -416,8 +416,10 @@
             searchQ = '';
             searchResults = [];
             searchOpen = false;
-          }}>取消</button
+          }}
         >
+          取消
+        </button>
       </div>
       <div class="flex-1 overflow-y-auto">
         {#if searchResults.length === 0}

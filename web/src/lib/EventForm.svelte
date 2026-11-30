@@ -390,15 +390,18 @@
             <button
               class="q-btn q-btn--subtle q-btn--sm shrink-0"
               onclick={() => (form.locations = form.locations.filter((_, j) => j !== i))}
-              >移除</button
             >
+              移除
+            </button>
           {/if}
         </div>
       {/each}
       <button
         class="q-btn q-btn--ghost q-btn--sm w-fit"
-        onclick={() => (form.locations = [...form.locations, ''])}>+ 添加地点</button
+        onclick={() => (form.locations = [...form.locations, ''])}
       >
+        + 添加地点
+      </button>
     </div>
 
     <div class="flex items-center gap-2">
@@ -451,15 +454,19 @@
                 type="button"
                 class="q-btn q-btn--ghost q-btn--sm"
                 disabled={billBusy}
-                onclick={refreshBills}>刷新</button
+                onclick={refreshBills}
               >
+                刷新
+              </button>
             {/if}
             <button
               type="button"
               class="q-btn q-btn--primary q-btn--sm"
               disabled={billBusy}
-              onclick={() => (showBillPicker = true)}>+ 关联账单</button
+              onclick={() => (showBillPicker = true)}
             >
+              + 关联账单
+            </button>
           </div>
         {/if}
       </div>
@@ -478,8 +485,8 @@
                 {b.description || '（无备注）'}{#if b.category_name}<span
                     style="color: var(--q-muted);"
                   >
-                    · {b.category_name}</span
-                  >{/if}
+                    · {b.category_name}
+                  </span>{/if}
               </span>
               <span class="q-money shrink-0">¥{yuan(b.amount_fen)}</span>
               {#if b.remote_base}
@@ -488,16 +495,20 @@
                   target="_blank"
                   rel="noreferrer"
                   class="q-iconbtn !h-6 !w-6 shrink-0"
-                  title="在货殖里打开"><ExternalLink size={12} /></a
+                  title="在货殖里打开"
                 >
+                  <ExternalLink size={12} />
+                </a>
               {/if}
               <button
                 type="button"
                 class="q-iconbtn !h-6 !w-6 shrink-0"
                 title="解除关联（不会删除货殖里的账单）"
                 disabled={billBusy}
-                onclick={() => unlinkBill(b.id)}><X size={12} /></button
+                onclick={() => unlinkBill(b.id)}
               >
+                <X size={12} />
+              </button>
             </li>
           {/each}
         </ul>
@@ -570,8 +581,10 @@
             style={isSelf(p.id)
               ? 'color: var(--q-warn); border-color: color-mix(in srgb, var(--q-warn) 55%, var(--q-border));'
               : ''}
-            onclick={() => toggleParticipant(p.id)}>{personLabel(p)}</button
+            onclick={() => toggleParticipant(p.id)}
           >
+            {personLabel(p)}
+          </button>
         {:else}
           <span
             class="text-xs"

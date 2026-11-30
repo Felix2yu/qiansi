@@ -191,9 +191,9 @@
         </span>
       </button>
       {#if clearable && value}
-        <button type="button" class="q-iconbtn !h-7 !w-7 shrink-0" title="清除" onclick={clear}
-          ><X size={compact ? 12 : 14} /></button
-        >
+        <button type="button" class="q-iconbtn !h-7 !w-7 shrink-0" title="清除" onclick={clear}>
+          <X size={compact ? 12 : 14} />
+        </button>
       {/if}
     </div>
   {:else}
@@ -213,9 +213,9 @@
           {placeholder}
           aria-label="搜索联系人"
         />
-        <button type="button" class="q-iconbtn !h-6 !w-6" title="收起" onclick={hide}
-          ><X size={13} /></button
-        >
+        <button type="button" class="q-iconbtn !h-6 !w-6" title="收起" onclick={hide}>
+          <X size={13} />
+        </button>
       </div>
       <div class="max-h-56 overflow-y-auto" style="border-top: 1px solid var(--q-border);">
         {#if preferList.length > 0}
@@ -233,8 +233,10 @@
               {personLabel(p)}
               {#if p.nickname && p.nickname !== p.name}<span
                   class="ml-1 text-xs"
-                  style="color: var(--q-muted);">{p.nickname}</span
-                >{/if}
+                  style="color: var(--q-muted);"
+                >
+                  {p.nickname}
+                </span>{/if}
             </button>
           {/each}
         {/if}
@@ -259,8 +261,10 @@
             {personLabel(p)}
             {#if p.nickname && p.nickname !== p.name}<span
                 class="ml-1 text-xs"
-                style="color: var(--q-muted);">{p.nickname}</span
-              >{/if}
+                style="color: var(--q-muted);"
+              >
+                {p.nickname}
+              </span>{/if}
           </button>
         {/each}
         {#if total === 0}

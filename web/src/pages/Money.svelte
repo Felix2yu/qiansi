@@ -430,8 +430,9 @@
           </div>
           <div class="flex shrink-0 items-center gap-1">
             {#if t.kind === 'loan'}
-              <button class="q-btn q-btn--ghost q-btn--sm" onclick={() => openRepay(t)}>还款</button
-              >
+              <button class="q-btn q-btn--ghost q-btn--sm" onclick={() => openRepay(t)}>
+                还款
+              </button>
               <button class="q-btn q-btn--ghost q-btn--sm" onclick={() => toggleSettled(t.id)}>
                 {t.settled ? '取消结清' : '结清'}
               </button>
@@ -537,9 +538,9 @@
       <div class="q-well q-num text-sm" style="color: var(--q-muted);">
         本金 <span class="q-money">¥{yuan(repayOf.amount_fen)}</span> · 已还
         <span class="q-money">¥{yuan(repayOf.repaid_fen || 0)}</span> · 待还
-        <span class="q-money font-semibold" style="color: var(--q-text);"
-          >¥{yuan(remaining(repayOf))}</span
-        >
+        <span class="q-money font-semibold" style="color: var(--q-text);">
+          ¥{yuan(remaining(repayOf))}
+        </span>
       </div>
       <ul class="q-stack--tight flex max-h-48 flex-col overflow-auto">
         {#each repayList as r (r.id)}

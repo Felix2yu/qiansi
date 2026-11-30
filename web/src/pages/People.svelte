@@ -371,15 +371,19 @@
           class="q-seg__btn"
           onclick={() => {
             if (onlyArchived) toggleArchived();
-          }}>联系人</button
+          }}
         >
+          联系人
+        </button>
         <button
           aria-pressed={onlyArchived}
           class="q-seg__btn"
           onclick={() => {
             if (!onlyArchived) toggleArchived();
-          }}>已归档</button
+          }}
         >
+          已归档
+        </button>
       </div>
       <div class="relative min-w-[180px] flex-1">
         <Search
@@ -553,11 +557,13 @@
                   class="mt-1 flex flex-wrap items-center gap-1 text-xs"
                   style="color: var(--q-muted);"
                 >
-                  {#if genderLabel(p.gender)}<span class="shrink-0">{genderLabel(p.gender)}</span
-                    >{/if}
+                  {#if genderLabel(p.gender)}<span class="shrink-0">
+                      {genderLabel(p.gender)}
+                    </span>{/if}
                   {#if p.grade > 0}
-                    <span class="shrink-0" style="color: var(--q-warn);">{'♥'.repeat(p.grade)}</span
-                    >
+                    <span class="shrink-0" style="color: var(--q-warn);">
+                      {'♥'.repeat(p.grade)}
+                    </span>
                   {/if}
                   {#each p.categories ?? [] as c (c.id)}
                     <span class="q-tag" style="--c: {c.color};">{c.name}</span>
@@ -570,19 +576,19 @@
                   style="color: var(--q-muted);"
                 >
                   {#if p.stats.gift_out_fen || p.stats.gift_in_fen}
-                    <span class="q-money"
-                      >随出 ¥{yuanShort(p.stats.gift_out_fen)} / 收 ¥{yuanShort(
-                        p.stats.gift_in_fen
-                      )}</span
-                    >
+                    <span class="q-money">
+                      随出 ¥{yuanShort(p.stats.gift_out_fen)} / 收 ¥{yuanShort(p.stats.gift_in_fen)}
+                    </span>
                     <span
                       class="q-money"
                       style={p.stats.net_fen !== 0 ? 'color: var(--q-text);' : ''}
-                      >{netLabel(p.stats.net_fen)}</span
                     >
+                      {netLabel(p.stats.net_fen)}
+                    </span>
                   {/if}
-                  {#if p.stats.last_contact}<span>最近 {contactAgo(p.stats.last_contact)}</span
-                    >{/if}
+                  {#if p.stats.last_contact}<span>
+                      最近 {contactAgo(p.stats.last_contact)}
+                    </span>{/if}
                 </div>
               {/if}
               {#if p.notes}
