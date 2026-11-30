@@ -27,15 +27,19 @@
       {#if t.onUndo}
         <button
           class="q-btn q-btn--sm q-btn--ghost shrink-0 !px-2 !py-0.5"
-          onclick={() => runUndo(t)}>{t.undoLabel}</button
+          onclick={() => runUndo(t)}
         >
+          {t.undoLabel}
+        </button>
       {/if}
       <button
         class="q-iconbtn !h-6 !w-6 shrink-0"
         title="关闭"
         aria-label="关闭提示"
-        onclick={() => dismiss(t.id)}><X size={14} /></button
+        onclick={() => dismiss(t.id)}
       >
+        <X size={14} />
+      </button>
     </div>
   {/each}
 </div>

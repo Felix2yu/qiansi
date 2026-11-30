@@ -228,8 +228,10 @@
                   <!-- 派生待办完成了就是来源记录定了论，这里点不回，按钮留着只会报错 -->
                   <span
                     class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
-                    style="color: var(--q-ok);"><Check size={15} /></span
+                    style="color: var(--q-ok);"
                   >
+                    <Check size={15} />
+                  </span>
                 {:else}
                   <button
                     class="q-iconbtn q-iconbtn--border !h-6 !w-7 shrink-0 rounded-md"
@@ -252,16 +254,16 @@
                       ' · ' + r.person_name}
                     · {new Date(r.due_at).toLocaleDateString()}
                     {#if g.key === 'overdue'}<span style="color: var(--q-danger);">
-                        · 已逾期 {overdueDays(r)} 天</span
-                      >{/if}
+                        · 已逾期 {overdueDays(r)} 天
+                      </span>{/if}
                   </div>
                 </div>
-                <button class="q-btn q-btn--ghost q-btn--sm shrink-0" onclick={() => openEdit(r)}
-                  >编辑</button
-                >
-                <button class="q-btn q-btn--subtle q-btn--sm shrink-0" onclick={() => remove(r)}
-                  >删除</button
-                >
+                <button class="q-btn q-btn--ghost q-btn--sm shrink-0" onclick={() => openEdit(r)}>
+                  编辑
+                </button>
+                <button class="q-btn q-btn--subtle q-btn--sm shrink-0" onclick={() => remove(r)}>
+                  删除
+                </button>
               </div>
             {/each}
           </div>

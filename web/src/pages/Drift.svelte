@@ -85,9 +85,9 @@
           aria-pressed={onlyOverdue === tab.v}
           class="q-seg__btn"
         >
-          {tab.n}{#if tab.v && !loading}<span class="q-num ml-1 opacity-80"
-              >{list.filter((d) => d.overdue).length}</span
-            >{/if}
+          {tab.n}{#if tab.v && !loading}<span class="q-num ml-1 opacity-80">
+              {list.filter((d) => d.overdue).length}
+            </span>{/if}
         </button>
       {/each}
     </div>
@@ -112,8 +112,10 @@
             <div class="min-w-0 flex-1">
               <button
                 class="link-quiet truncate text-sm font-medium"
-                onclick={() => navigate(`/people/${d.person_id}`)}>{d.name}</button
+                onclick={() => navigate(`/people/${d.person_id}`)}
               >
+                {d.name}
+              </button>
               <div class="q-num mt-0.5 truncate text-xs" style="color: var(--q-muted);">
                 {rowMeta(d)}
               </div>

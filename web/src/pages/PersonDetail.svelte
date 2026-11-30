@@ -453,15 +453,18 @@
             <div class="mt-1 text-sm" style="color: var(--q-muted);">{metaLine}</div>
           {/if}
           <div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm" style="color: var(--q-muted);">
-            {#if person.phone}<span class="q-num inline-flex items-center gap-1"
-                ><Phone size={13} /> {person.phone}</span
-              >{/if}
-            {#if person.wechat}<span class="inline-flex items-center gap-1"
-                ><MessageCircle size={13} /> {person.wechat}</span
-              >{/if}
-            {#if person.location}<span class="inline-flex items-center gap-1"
-                ><MapPin size={13} /> {person.location}</span
-              >{/if}
+            {#if person.phone}<span class="q-num inline-flex items-center gap-1">
+                <Phone size={13} />
+                {person.phone}
+              </span>{/if}
+            {#if person.wechat}<span class="inline-flex items-center gap-1">
+                <MessageCircle size={13} />
+                {person.wechat}
+              </span>{/if}
+            {#if person.location}<span class="inline-flex items-center gap-1">
+                <MapPin size={13} />
+                {person.location}
+              </span>{/if}
           </div>
           {#if ownedTags.length > 0}
             <div class="mt-2.5 flex flex-wrap gap-1.5">
@@ -475,18 +478,20 @@
           {/if}
         </div>
         <div class="flex shrink-0 flex-col items-center gap-0.5">
-          <button class="q-iconbtn" title="编辑" onclick={() => (showEdit = true)}
-            ><Edit3 size={16} /></button
-          >
+          <button class="q-iconbtn" title="编辑" onclick={() => (showEdit = true)}>
+            <Edit3 size={16} />
+          </button>
           <button
             class="q-iconbtn"
             title={person.archived ? '取消归档' : '归档'}
-            onclick={toggleArchive}><Archive size={16} /></button
+            onclick={toggleArchive}
           >
+            <Archive size={16} />
+          </button>
           {#if person.avatar_attachment_id}
-            <button class="q-iconbtn" title="移除头像" onclick={removeAvatar}
-              ><ImageOff size={16} /></button
-            >
+            <button class="q-iconbtn" title="移除头像" onclick={removeAvatar}>
+              <ImageOff size={16} />
+            </button>
           {/if}
           {#if !self.id || self.id === id}
             <!-- 没设本人时人人可设；已设后只有本人详情页留「取消」，换人去设置页 -->
@@ -612,14 +617,18 @@
             class="q-btn q-btn--sm"
             class:q-btn--primary={quick === 'money'}
             class:q-btn--ghost={quick !== 'money'}
-            onclick={() => (quick = quick === 'money' ? '' : 'money')}>记一笔钱</button
+            onclick={() => (quick = quick === 'money' ? '' : 'money')}
           >
+            记一笔钱
+          </button>
           <button
             class="q-btn q-btn--sm"
             class:q-btn--primary={quick === 'memo'}
             class:q-btn--ghost={quick !== 'memo'}
-            onclick={() => (quick = quick === 'memo' ? '' : 'memo')}>记一句话</button
+            onclick={() => (quick = quick === 'memo' ? '' : 'memo')}
           >
+            记一句话
+          </button>
         </div>
         {#if quick}
           <div class="mt-3 flex flex-wrap gap-2">
@@ -689,13 +698,17 @@
                     style="color: var(--q-theme);"
                     title="保存"
                     disabled={busyField}
-                    onclick={() => saveField(f)}><Check size={14} /></button
+                    onclick={() => saveField(f)}
                   >
+                    <Check size={14} />
+                  </button>
                   <button
                     class="q-iconbtn !h-8 !w-8"
                     title="取消"
-                    onclick={() => (editingFieldId = '')}><X size={14} /></button
+                    onclick={() => (editingFieldId = '')}
                   >
+                    <X size={14} />
+                  </button>
                 </div>
               {:else}
                 <div class="flex items-center gap-2">
@@ -753,9 +766,9 @@
           <h2 class="q-section-title">对话词云</h2>
           <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             {#each words.slice(0, 20) as w, i (i)}
-              <span style="color: var(--q-theme); font-size: {12 + Math.min(w.count, 6) * 2}px;"
-                >{w.word}</span
-              >
+              <span style="color: var(--q-theme); font-size: {12 + Math.min(w.count, 6) * 2}px;">
+                {w.word}
+              </span>
             {/each}
           </div>
         </section>
@@ -782,8 +795,10 @@
                     {#if t.type === 'event'}
                       <button
                         class="q-btn q-btn--ghost q-btn--sm shrink-0"
-                        onclick={() => openEventForm(t.id)}>编辑</button
+                        onclick={() => openEventForm(t.id)}
                       >
+                        编辑
+                      </button>
                     {/if}
                   </div>
                   <div class="q-num mt-0.5 text-xs" style="color: var(--q-muted);">
@@ -791,9 +806,9 @@
                   </div>
                   {#if t.type === 'event' && t.gap_days != null}
                     <div class="mt-1">
-                      <span class="q-badge" title="距上一场算见面的往来"
-                        >距上次见面 {t.gap_days === 0 ? '同一天' : `${t.gap_days} 天`}</span
-                      >
+                      <span class="q-badge" title="距上一场算见面的往来">
+                        距上次见面 {t.gap_days === 0 ? '同一天' : `${t.gap_days} 天`}
+                      </span>
                     </div>
                   {/if}
                 </div>

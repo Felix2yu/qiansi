@@ -203,12 +203,12 @@
         <div class="q-card q-card--tight">
           <div class="flex items-start gap-2">
             <div class="min-w-0 flex-1 text-sm leading-relaxed">{m.content}</div>
-            <button class="q-btn q-btn--ghost q-btn--sm shrink-0" onclick={() => openEdit(m)}
-              >编辑</button
-            >
-            <button class="q-btn q-btn--subtle q-btn--sm shrink-0" onclick={() => remove(m)}
-              >删除</button
-            >
+            <button class="q-btn q-btn--ghost q-btn--sm shrink-0" onclick={() => openEdit(m)}>
+              编辑
+            </button>
+            <button class="q-btn q-btn--subtle q-btn--sm shrink-0" onclick={() => remove(m)}>
+              删除
+            </button>
           </div>
           <div
             class="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs"
@@ -219,31 +219,36 @@
               <button
                 class="link-btn"
                 style="color: var(--q-ok);"
-                onclick={() => mark(m, 'fulfilled')}>兑现</button
+                onclick={() => mark(m, 'fulfilled')}
               >
+                兑现
+              </button>
               <button
                 class="link-btn"
                 style="color: var(--q-danger);"
-                onclick={() => mark(m, 'broken')}>未兑现</button
+                onclick={() => mark(m, 'broken')}
               >
+                未兑现
+              </button>
             {/if}
             {#if m.status !== 'open'}
               <span
                 class="q-badge"
                 class:q-badge--ok={m.status === 'fulfilled'}
                 class:q-badge--danger={m.status === 'broken'}
-                >{MEMO_STATUS_LABEL[m.status] || m.status}</span
               >
+                {MEMO_STATUS_LABEL[m.status] || m.status}
+              </span>
               <!-- 兑现/未兑现已定论后仍要能改回来：否则一次误点就永久盖住了这条承诺 -->
               <button class="link-btn" onclick={() => mark(m, 'open')}>改回待办</button>
             {/if}
-            <span class="q-num"
-              >{memoWho(m)} · {m.speaker === 'me' ? '我说' : '对方说'} ·
-              {new Date(m.said_at).toLocaleDateString()}</span
-            >
-            {#if m.due_date}<span class="q-num"
-                >到期 {new Date(m.due_date).toLocaleDateString()}</span
-              >{/if}
+            <span class="q-num">
+              {memoWho(m)} · {m.speaker === 'me' ? '我说' : '对方说'} ·
+              {new Date(m.said_at).toLocaleDateString()}
+            </span>
+            {#if m.due_date}<span class="q-num">
+                到期 {new Date(m.due_date).toLocaleDateString()}
+              </span>{/if}
             <button class="link-btn ml-auto" onclick={() => togglePromise(m)}>
               {m.is_promise ? '取消承诺' : '标记承诺'}
             </button>

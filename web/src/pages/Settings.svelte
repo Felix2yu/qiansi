@@ -580,9 +580,9 @@
           {selfSaving ? '保存中…' : '保存'}
         </button>
         {#if selfSaved}
-          <span class="text-xs" style="color: var(--q-muted);"
-            >清除左边那个人后保存，就是不设本人</span
-          >
+          <span class="text-xs" style="color: var(--q-muted);">
+            清除左边那个人后保存，就是不设本人
+          </span>
         {/if}
       </div>
       <div class="q-divider"></div>
@@ -825,12 +825,12 @@
           <button class="q-btn q-btn--primary" disabled={rhythmSaving || off} onclick={saveRhythm}>
             {rhythmSaving ? '保存中…' : '保存'}
           </button>
-          <button class="q-btn q-btn--ghost" disabled={rhythmSaving || off} onclick={resetRhythm}
-            >恢复默认</button
-          >
-          <button class="q-btn q-btn--subtle q-btn--sm ml-auto" onclick={() => navigate('/drift')}
-            >看渐远名单</button
-          >
+          <button class="q-btn q-btn--ghost" disabled={rhythmSaving || off} onclick={resetRhythm}>
+            恢复默认
+          </button>
+          <button class="q-btn q-btn--subtle q-btn--sm ml-auto" onclick={() => navigate('/drift')}>
+            看渐远名单
+          </button>
         </div>
         {#if off}
           <p class="q-hint mt-3">
@@ -854,9 +854,9 @@
       ></textarea>
       <!-- 窄屏放不下整行时宁可让按钮整块换行，也不能压进按钮里把「测试推送」拆成两行 -->
       <div class="mt-3 flex flex-wrap items-center gap-2">
-        <span class="shrink-0 text-sm whitespace-nowrap" style="color: var(--q-muted);"
-          >每日推送时间</span
-        >
+        <span class="shrink-0 text-sm whitespace-nowrap" style="color: var(--q-muted);">
+          每日推送时间
+        </span>
         <input
           type="number"
           min={0}
@@ -868,8 +868,9 @@
         <button class="q-btn q-btn--primary shrink-0" onclick={saveNotify}>保存</button>
         <button class="q-btn q-btn--ghost shrink-0" onclick={testNotify}>测试推送</button>
         {#if appriseSaved}
-          <button class="q-btn q-btn--danger-ghost shrink-0" onclick={clearApprise}>清空渠道</button
-          >
+          <button class="q-btn q-btn--danger-ghost shrink-0" onclick={clearApprise}>
+            清空渠道
+          </button>
         {/if}
       </div>
       <p class="q-hint">
@@ -907,14 +908,18 @@
             <button
               class="q-btn q-btn--ghost shrink-0 whitespace-nowrap"
               disabled={hzBusy}
-              onclick={clearHuozhiKey}>清除密钥</button
+              onclick={clearHuozhiKey}
             >
+              清除密钥
+            </button>
           {/if}
           <button
             class="q-btn q-btn--primary shrink-0 whitespace-nowrap"
             disabled={hzBusy}
-            onclick={saveHuozhi}>{hzBusy ? '检查中…' : '保存并测试'}</button
+            onclick={saveHuozhi}
           >
+            {hzBusy ? '检查中…' : '保存并测试'}
+          </button>
         </div>
       </div>
       {#if hzStatus}
@@ -1056,8 +1061,9 @@
           <div class="q-stack--tight flex flex-col text-xs" style="color: var(--q-muted);">
             {#if auto.enabled && auto.next_run}
               <p>
-                下次执行：<span class="font-mono">{fmtTime(auto.next_run)}</span
-                >（{auto.next_run_in}）· {auto.next_hint}
+                下次执行：<span class="font-mono">
+                  {fmtTime(auto.next_run)}
+                </span>（{auto.next_run_in}）· {auto.next_hint}
               </p>
             {:else}
               <p>下次执行：已关闭</p>

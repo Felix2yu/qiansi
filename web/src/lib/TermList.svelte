@@ -200,8 +200,10 @@
       class="q-iconbtn q-iconbtn--border"
       title="取消"
       aria-label="取消"
-      onclick={() => (editingId = 0)}><X size={15} /></button
+      onclick={() => (editingId = 0)}
     >
+      <X size={15} />
+    </button>
   {:else}
     <input
       bind:value={draft.name}

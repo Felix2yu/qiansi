@@ -743,8 +743,10 @@
                 class="q-chip q-chip-cat"
                 style="--c: {c.color};"
                 aria-pressed={catFilter.includes(c.id)}
-                onclick={() => toggleCat(c.id)}>{c.name}</button
+                onclick={() => toggleCat(c.id)}
               >
+                {c.name}
+              </button>
             {/each}
           {/if}
           {#if allTags.length > 0}
@@ -754,8 +756,10 @@
                 class="q-chip q-chip-cat"
                 style="--c: {t.color};"
                 aria-pressed={tagFilter.includes(t.id)}
-                onclick={() => toggleTag(t.id)}>#{t.name}</button
+                onclick={() => toggleTag(t.id)}
               >
+                #{t.name}
+              </button>
             {/each}
           {/if}
           {#if catFilter.length > 0 || tagFilter.length > 0}
@@ -764,8 +768,10 @@
               onclick={() => {
                 catFilter = [];
                 tagFilter = [];
-              }}>清除</button
+              }}
             >
+              清除
+            </button>
           {/if}
           <label
             class="ml-auto flex cursor-pointer items-center gap-1.5 text-xs select-none"
@@ -826,8 +832,10 @@
                 style="--c: {c.color};"
                 disabled={!vennSel.includes(c.id) && vennSel.length >= 3}
                 aria-pressed={vennSel.includes(c.id)}
-                onclick={() => toggleVenn(c.id)}>{c.name}</button
+                onclick={() => toggleVenn(c.id)}
               >
+                {c.name}
+              </button>
             {/each}
             <label
               class="ml-auto flex cursor-pointer items-center gap-1.5 text-xs select-none"
@@ -846,9 +854,9 @@
               <div class="q-card q-card--tight flex flex-wrap items-center gap-1.5">
                 <span class="q-hint !mt-0 mr-1">不在所选圈子（{outsideChips.length}）</span>
                 {#each outsideChips as p (p.id)}
-                  <button class="q-chip" onclick={() => navigate(`/people/${p.id}`)}
-                    >{personLabel(p)}</button
-                  >
+                  <button class="q-chip" onclick={() => navigate(`/people/${p.id}`)}>
+                    {personLabel(p)}
+                  </button>
                 {/each}
               </div>
             {/if}
@@ -865,8 +873,10 @@
       <button
         class="q-seg__btn"
         aria-pressed={formMode === 'rel'}
-        onclick={() => (formMode = 'rel')}>单条关系</button
+        onclick={() => (formMode = 'rel')}
       >
+        单条关系
+      </button>
       <button
         class="q-seg__btn"
         aria-pressed={formMode === 'chain'}
@@ -964,9 +974,9 @@
               {row.isNew ? '改选人' : '＋新建'}
             </button>
             {#if chainRows.length > 1}
-              <button class="q-iconbtn !h-8 !w-8 shrink-0" onclick={() => removeChainRow(i)}
-                ><Trash2 size={14} /></button
-              >
+              <button class="q-iconbtn !h-8 !w-8 shrink-0" onclick={() => removeChainRow(i)}>
+                <Trash2 size={14} />
+              </button>
             {/if}
           </div>
         {/each}

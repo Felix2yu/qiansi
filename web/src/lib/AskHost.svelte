@@ -27,15 +27,17 @@
           <p class="text-sm leading-relaxed" style="color: var(--q-muted);">{a.detail}</p>
         {/if}
         <div class="mt-5 flex justify-end gap-2">
-          <button bind:this={box} class="q-btn q-btn--ghost" onclick={() => answerAsk(false)}
-            >{a.cancelLabel || '取消'}</button
-          >
+          <button bind:this={box} class="q-btn q-btn--ghost" onclick={() => answerAsk(false)}>
+            {a.cancelLabel || '取消'}
+          </button>
           <button
             class="q-btn"
             class:q-btn--danger={a.danger}
             class:q-btn--primary={!a.danger}
-            onclick={() => answerAsk(true)}>{a.confirmLabel || '确定'}</button
+            onclick={() => answerAsk(true)}
           >
+            {a.confirmLabel || '确定'}
+          </button>
         </div>
       </div>
     </div>

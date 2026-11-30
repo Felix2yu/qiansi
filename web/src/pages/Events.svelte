@@ -268,13 +268,15 @@
               <div class="flex items-start justify-between gap-2">
                 <div class="text-sm font-medium">{e.title}</div>
                 <div class="flex shrink-0 items-center gap-1">
-                  <button class="q-btn q-btn--ghost q-btn--sm" onclick={() => openEdit(e.id)}
-                    >编辑</button
-                  >
+                  <button class="q-btn q-btn--ghost q-btn--sm" onclick={() => openEdit(e.id)}>
+                    编辑
+                  </button>
                   <button
                     class="q-btn q-btn--danger-ghost q-btn--sm"
-                    onclick={() => remove(e.id, e.title, e.expense_fen)}>删除</button
+                    onclick={() => remove(e.id, e.title, e.expense_fen)}
                   >
+                    删除
+                  </button>
                 </div>
               </div>
               <div class="q-num mt-0.5 text-xs" style="color: var(--q-muted);">
@@ -291,14 +293,17 @@
                       onclick={(ev) => {
                         ev.preventDefault();
                         navigate(`/people/${p.id}`);
-                      }}>{personLabel(p)}</a
+                      }}
                     >
+                      {personLabel(p)}
+                    </a>
                   {/each}
                 {/if}
               </div>
               <div class="mt-2 flex flex-wrap gap-1.5">
-                {#if e.has_gift}<span class="q-badge">有礼物{e.gift ? `：${e.gift}` : ''}</span
-                  >{/if}
+                {#if e.has_gift}<span class="q-badge">
+                    有礼物{e.gift ? `：${e.gift}` : ''}
+                  </span>{/if}
                 {#if e.expense_fen}
                   <span class="q-badge q-money">花费 ¥{yuan(e.expense_fen)}</span>
                 {/if}
@@ -306,10 +311,10 @@
                   <span class="q-badge" title="开销由货殖账单汇总">货殖 {e.bill_count} 笔</span>
                 {/if}
                 {#if e.gift_amount_fen}
-                  <span class="q-badge q-badge--theme q-money"
-                    >{e.gift_direction === 'in' ? '收到礼金' : '随礼'}
-                    ¥{yuan(e.gift_amount_fen)}</span
-                  >
+                  <span class="q-badge q-badge--theme q-money">
+                    {e.gift_direction === 'in' ? '收到礼金' : '随礼'}
+                    ¥{yuan(e.gift_amount_fen)}
+                  </span>
                 {/if}
               </div>
               {#if e.summary}

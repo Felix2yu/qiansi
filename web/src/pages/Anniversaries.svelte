@@ -170,12 +170,12 @@
         {#if cd}
           <span class="q-badge shrink-0" class:q-badge--theme={soon}>{cd}</span>
         {/if}
-        <button class="q-btn q-btn--ghost q-btn--sm shrink-0" onclick={() => openEdit(a)}
-          >编辑</button
-        >
-        <button class="q-btn q-btn--subtle q-btn--sm shrink-0" onclick={() => remove(a)}
-          >删除</button
-        >
+        <button class="q-btn q-btn--ghost q-btn--sm shrink-0" onclick={() => openEdit(a)}>
+          编辑
+        </button>
+        <button class="q-btn q-btn--subtle q-btn--sm shrink-0" onclick={() => remove(a)}>
+          删除
+        </button>
       </div>
     {:else}
       {#if loadError}
