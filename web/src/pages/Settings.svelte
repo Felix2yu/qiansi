@@ -24,7 +24,8 @@
     Users,
     Database,
     KeyRound,
-    Link2
+    Link2,
+    RefreshCw
   } from '@lucide/svelte';
   import {
     theme,
@@ -378,6 +379,32 @@
     const ok = await API.ensureSession();
     if (ok) toast.ok('已保存访问令牌；若服务端未设置 QIANSI_TOKEN，请留空');
     else toast.error('令牌已保存，但服务端不认它，头像与导出仍会失败');
+  }
+
+  // PWA 的 Service Worker 会把旧产物预缓存到盘上：应用更新后，普通刷新常常还在
+  // 跑旧版（旧 SW 先接管页面，新 SW 要等下一次刷新才生效）。这里把 SW 全部注销、
+  // 缓存清空，再整页重载，保证拿到刚部署的那份产物。
+  let hardRefreshing = $state(false);
+  async function hardRefresh() {
+    if (hardRefreshing) return;
+    const yes = await ask({
+      title: '清掉本地缓存并重载页面？',
+      detail:
+        '应用更新后页面行为还是旧版时用。本页未保存的输入会丢失；只清前端缓存，数据库不受影响。',
+      confirmLabel: '强制刷新'
+    });
+    if (!yes) return;
+    hardRefreshing = true;
+    try {
+      const regs = (await navigator.serviceWorker?.getRegistrations?.()) || [];
+      await Promise.all(regs.map((r) => r.unregister()));
+      const keys = (await caches?.keys?.()) || [];
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    } catch {
+      // 注销失败也不拦着重载：退化为普通刷新，多数情况同样能拿到新版
+    } finally {
+      location.reload();
+    }
   }
 
   async function exportData() {
@@ -1174,6 +1201,21 @@
       </div>
       <p class="q-hint">
         服务端设置 QIANSI_TOKEN 后，所有接口都需要此令牌；跨站访问默认已被 CORS 拒绝。
+      </p>
+    </section>
+
+    <section class="q-card">
+      <h2 class="q-section-title">
+        <RefreshCw size={15} /> 应用版本
+      </h2>
+      <div class="flex items-center gap-2">
+        <button class="q-btn q-btn--ghost" disabled={hardRefreshing} onclick={hardRefresh}>
+          <RefreshCw size={14} />
+          {hardRefreshing ? '刷新中…' : '强制刷新到最新版'}
+        </button>
+      </div>
+      <p class="q-hint">
+        应用更新后如果页面表现还是旧版（PWA 缓存了旧文件），点这里注销缓存并重载。
       </p>
     </section>
   </div>
