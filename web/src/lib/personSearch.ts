@@ -18,7 +18,9 @@ function remember(p: PersonLite) {
 }
 
 export async function searchPeople(q: string, exclude: string[] = []): Promise<PersonLite[]> {
-  const qs = new URLSearchParams({ q, limit: String(LIMIT), archived: '1' });
+  // sort=frequent：候选按往来次数从多到少排（后端算见面口径），
+  // 选人时最常来往的人天然在第一屏，而不是按联系方式更新时间瞎排。
+  const qs = new URLSearchParams({ q, limit: String(LIMIT), archived: '1', sort: 'frequent' });
   // 失败要让调用方看得见：静默返回空列表会被当成「没有这个人」
   const list = await API.get<PersonLite[]>(`/api/v1/people?${qs}`);
   const skip = new Set(exclude.filter(Boolean));

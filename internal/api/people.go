@@ -120,6 +120,7 @@ func (a *API) peopleList(w http.ResponseWriter, r *http.Request) {
 		Grade:      parseIntQuery(r, "grade", 0),
 		TagID:      parseIntQuery(r, "tag_id", 0),
 		Gender:     genderQuery(q.Get("gender")),
+		Sort:       q.Get("sort"),
 	}
 	limit := parseIntQuery(r, "limit", 50)
 	offset := parseIntQuery(r, "offset", 0)

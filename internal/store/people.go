@@ -762,6 +762,9 @@ type PeopleFilter struct {
 	Grade      int
 	TagID      int
 	Gender     string // M / F，"none" 表示只看没填的，空表示不限
+	// Sort 改变排序口径：目前只认 "frequent"——按见面次数从多到少，
+	// 供选人控件用（越常来往的越靠前）。空值保持默认的 grade + 更新时间。
+	Sort string
 }
 
 // PersonListBy 按 PeopleFilter 查询，供列表页使用。归档态用两个布尔表达：
@@ -809,11 +812,19 @@ func (s *Store) queryPeople(ctx context.Context, f PeopleFilter, includeArchived
 		cond = append(cond, "(p.gender IS NULL OR p.gender='')")
 	}
 	where := strings.Join(cond, " AND ")
+	// frequent 排序把见面次数聚合当子查询 JOIN 进来：选人控件按「越常来往
+	// 越靠前」排，没往来的人 COALESCE 成 0 沉底，同次数再按 grade、更新时间。
 	// 圈子不在这个查询里取：多对多之后 JOIN 会一人出多行，
 	// 下面的 LIMIT/OFFSET 是按行分页的，每页人数就会被圈子数压掉。改成取完当页再批量补。
+	from := "FROM live_people p"
+	order := "ORDER BY p.grade DESC, p.updated_at DESC"
+	if f.Sort == "frequent" {
+		from = "FROM live_people p LEFT JOIN (" + meetingAggSQL() + ") m ON m.person_id=p.id"
+		order = "ORDER BY COALESCE(m.cnt,0) DESC, p.grade DESC, p.updated_at DESC"
+	}
 	query := fmt.Sprintf(`SELECT p.id,p.name,p.family_name,p.given_name,p.nickname,p.gender,p.birthday,p.birthday_is_lunar,p.avatar_attachment_id,p.phone,p.wechat,p.location,p.notes,p.grade,p.archived,p.x_abuid,p.created_at,p.updated_at,p.introduced_by_person_id
-FROM live_people p
-WHERE %s ORDER BY p.grade DESC, p.updated_at DESC LIMIT ? OFFSET ?`, where)
+%s
+WHERE %s %s LIMIT ? OFFSET ?`, from, where, order)
 	args = append(args, limit, offset)
 	rows, err := s.CurrentDB().QueryContext(ctx, query, args...)
 	if err != nil {

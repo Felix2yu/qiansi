@@ -21,17 +21,23 @@ func meetingEventCond(alias string) string {
 		".type_id IN (SELECT id FROM event_types WHERE is_meeting=1))"
 }
 
-// meetingStatsCTE 按人聚合「算见面」的往来：次数、首见、末见。
+// meetingAggSQL 按人聚合「算见面」的往来：次数、首见、末见。
 // 日期取 substr 前 10 位（业务日期按本地 YYYY-MM-DD 存），空日期的往来
 // 不属于任何一天，进不了间隔链，直接排除。
-func meetingStatsCTE() string {
-	return `meeting AS (
-  SELECT ep.person_id, COUNT(*) AS cnt,
+// 裸聚合不带 CTE 包装：meetingStatsCTE 把它包成 CTE 用，
+// queryPeople 的 frequent 排序把它当子查询 JOIN 用。
+func meetingAggSQL() string {
+	return `SELECT ep.person_id, COUNT(*) AS cnt,
          MIN(substr(e.event_date,1,10)) AS first_d,
          MAX(substr(e.event_date,1,10)) AS last_d
   FROM event_participants ep JOIN live_events e ON e.id=ep.event_id
   WHERE substr(e.event_date,1,10)<>'' AND ` + meetingEventCond("e") + `
-  GROUP BY ep.person_id)`
+  GROUP BY ep.person_id`
+}
+
+// meetingStatsCTE 按人聚合「算见面」的往来：次数、首见、末见。
+func meetingStatsCTE() string {
+	return "meeting AS (" + meetingAggSQL() + ")"
 }
 
 // avgMeetingGapDays 平均见面间隔：首见到末见的总天数 ÷（次数-1），四舍五入。
