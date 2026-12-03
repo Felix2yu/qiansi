@@ -163,7 +163,11 @@ QIANSI_MCP_WRITE=0 QIANSI_TOKEN=... qiansi
 注意：
 
 - 不要用 `npx mcp-remote` 之类的 stdio 桥接再套一层；端点本身就是 HTTP。
-- 反向代理需透传 `Authorization`、`Content-Type`、`MCP-Protocol-Version`，并允许 `POST`。
+- 客户端地址写 `/mcp`，不要带尾斜杠；`/mcp/` 虽然也由 MCP 处理，但部分客户端会把它当普通路径。
+- 反向代理需把 `/mcp` 原样转发给后端（不能交给静态站点/SPA 兜底），透传
+  `Authorization`、`Content-Type`、`MCP-Protocol-Version`，并允许 `POST`。
+- 浏览器直接打开 `/mcp` 看到 405 或 503 是正常的：它不是页面，只服务 POST。
+- 503 表示进程没读到 `QIANSI_TOKEN`（fail closed），先确认环境变量真的进了容器。
 - 令牌等同整库读写权限，按密码保管；轮换后重启进程生效。
 
 ## 7. 测试要求

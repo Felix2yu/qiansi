@@ -95,7 +95,7 @@ func (a *API) authGuard(next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if !strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/uploads/") && p != "/mcp" {
+		if !strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/uploads/") && p != "/mcp" && p != "/mcp/" {
 			next.ServeHTTP(w, r)
 			return
 		}

@@ -11,6 +11,10 @@ services:
     environment:
       QIANSI_ADDR: ":8080"
       QIANSI_DATA_DIR: "/app/data"
+      # MCP 端点需要令牌才启用：在 .env 里设置 QIANSI_TOKEN 后重启容器。
+      # 未设置时 /mcp 返回 503（这是 fail closed，不是部署失败）。
+      QIANSI_TOKEN: "${QIANSI_TOKEN:-}"
+      QIANSI_MCP_WRITE: "${QIANSI_MCP_WRITE:-1}"
       # 外部备份工具（docker-db-auto-backup）经 docker exec 调用的自导出命令：
       # `/app/qiansi backup` 把 VACUUM INTO 的 SQLite 一致性快照写到 stdout，只读、不跑迁移。
       # 镜像里的二进制在 /app/qiansi，而 /app 不在 PATH 上，所以必须写绝对路径。

@@ -32,9 +32,13 @@ services:
     environment:
       QIANSI_ADDR: ":8080"
       QIANSI_DATA_DIR: "/app/data"
+      # 需要 MCP 时设置；未设置时 /mcp 返回 503（fail closed）
+      QIANSI_TOKEN: "${QIANSI_TOKEN:-}"
 ```
 
 ```bash
+# 想用 MCP 或给接口加鉴权，先在 .env 里生成一个令牌
+echo "QIANSI_TOKEN=$(openssl rand -hex 32)" > .env
 docker compose up -d
 ```
 
@@ -70,10 +74,18 @@ docker compose up -d
 }
 ```
 
-未设置令牌时端点返回 503。新增（对话、提醒、打卡、联系人、账目、往来）直接写入；
+未设置令牌时端点返回 503（表示 MCP 未启用，不是服务挂了）。新增（对话、提醒、打卡、联系人、账目、往来）直接写入；
 修改与删除默认先返回 before/after 预览，确认后传 `dry_run=false` 才执行，删除均为软删除。
 `QIANSI_MCP_WRITE=0` 可完全关闭写工具。
 设计约束、工具清单与新增工具的规则见 [`.github/MCP.md`](.github/MCP.md)。
+
+排错：
+
+- 客户端地址必须写 `/mcp`（不带尾斜杠）；反向代理要把 `/mcp` 原样转发到后端，
+  不能按静态文件处理，并透传 `Authorization`、`Content-Type` 与 `MCP-Protocol-Version`。
+- 浏览器直接打开 `/mcp` 只会看到 405（仅接受 POST）或 503（未配置令牌），这是正常的；
+  它不是网页，不参与前端路由。
+- 设置 `QIANSI_TOKEN` 后网页端需要输入该令牌登录（换取会话 Cookie），这是同一把钥匙。
 
 ## 数据与备份
 
