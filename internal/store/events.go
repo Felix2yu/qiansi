@@ -669,6 +669,28 @@ func (s *Store) MemoList(ctx context.Context, personID string, promisesOnly bool
 	return list, rows.Err()
 }
 
+// MemoGet 取单条对话（含联系人姓名），回收站里的不算。
+// MCP 的修改/删除预览需要先读到「改之前是什么样」，列表接口没有按 id 过滤。
+func (s *Store) MemoGet(ctx context.Context, id string) (*Memo, error) {
+	row := s.CurrentDB().QueryRowContext(ctx, `SELECT m.id,m.person_id,p.name,m.speaker,m.content,m.said_at,m.is_promise,m.due_date,m.status,m.created_at
+FROM live_memos m LEFT JOIN live_people p ON p.id=m.person_id WHERE m.id=?`, id)
+	m := &Memo{}
+	var personID, name, due sql.NullString
+	if err := row.Scan(&m.ID, &personID, &name, &m.Speaker, &m.Content, &m.SaidAt, &m.IsPromise, &due, &m.Status, &m.CreatedAt); err != nil {
+		return nil, err
+	}
+	if personID.Valid {
+		m.PersonID = personID.String
+	}
+	if name.Valid {
+		m.PersonName = name.String
+	}
+	if due.Valid {
+		m.DueDate = due.String
+	}
+	return m, nil
+}
+
 // ===== Relationships =====
 
 type Relationship struct {
@@ -1236,6 +1258,31 @@ FROM live_reminders r LEFT JOIN live_people p ON r.person_id=p.id WHERE 1=1`
 		list = append(list, r)
 	}
 	return list, rows.Err()
+}
+
+// ReminderGet 取单条自定义提醒（含联系人姓名），回收站里的不算。
+// 与 MemoGet 同理：MCP 的修改/删除预览需要读到改之前的完整值。
+func (s *Store) ReminderGet(ctx context.Context, id string) (*Reminder, error) {
+	row := s.CurrentDB().QueryRowContext(ctx, `SELECT r.id,r.person_id,r.ref_type,r.ref_id,r.title,r.due_at,r.status,r.created_at,r.completed_at,p.name
+FROM live_reminders r LEFT JOIN live_people p ON r.person_id=p.id WHERE r.id=?`, id)
+	r := &Reminder{}
+	var personID, refID, completedAt, personName sql.NullString
+	if err := row.Scan(&r.ID, &personID, &r.RefType, &refID, &r.Title, &r.DueAt, &r.Status, &r.CreatedAt, &completedAt, &personName); err != nil {
+		return nil, err
+	}
+	if personID.Valid {
+		r.PersonID = personID.String
+	}
+	if refID.Valid {
+		r.RefID = refID.String
+	}
+	if completedAt.Valid {
+		r.CompletedAt = completedAt.String
+	}
+	if personName.Valid {
+		r.PersonName = personName.String
+	}
+	return r, nil
 }
 
 // ReminderUpcoming returns explicit reminders plus entries derived from

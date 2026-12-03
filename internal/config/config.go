@@ -17,6 +17,9 @@ type Config struct {
 	Token string
 	// CORSOrigins 为允许跨域的来源；空表示只接受同源（浏览器同源请求不带 Origin）
 	CORSOrigins []string
+	// MCPWrite 是否允许 MCP 写工具（新增直接写，修改/删除需 dry-run 确认）。
+	// 默认开启；设置 QIANSI_MCP_WRITE=0 可退回只读模式。
+	MCPWrite bool
 }
 
 // Resolve 只按环境变量算出各路径，不碰文件系统。
@@ -26,9 +29,10 @@ type Config struct {
 // 建出来、再对着一个空库产出一份「看着合法」的备份。
 func Resolve() *Config {
 	cfg := &Config{
-		Addr:    getenv("QIANSI_ADDR", ":8080"),
-		DataDir: getenv("QIANSI_DATA_DIR", "data"),
-		Token:   getenv("QIANSI_TOKEN", ""),
+		Addr:     getenv("QIANSI_ADDR", ":8080"),
+		DataDir:  getenv("QIANSI_DATA_DIR", "data"),
+		Token:    getenv("QIANSI_TOKEN", ""),
+		MCPWrite: getenvBool("QIANSI_MCP_WRITE", true),
 	}
 	cfg.CORSOrigins = splitList(getenv("QIANSI_CORS_ORIGINS", ""))
 	cfg.DBPath = filepath.Join(cfg.DataDir, "qiansi.db")
@@ -51,6 +55,21 @@ func getenv(k, def string) string {
 		return v
 	}
 	return def
+}
+
+// getenvBool 解析开关型环境变量：1/true/yes/on 为真，0/false/no/off 为假，
+// 空值或无法识别时回落默认值（不让一个拼错的变量悄悄关掉功能）。
+func getenvBool(k string, def bool) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(k))) {
+	case "":
+		return def
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	default:
+		return def
+	}
 }
 
 // splitList 解析逗号分隔的白名单；空输入返回 nil（交由 cors 视为不允许跨域）。

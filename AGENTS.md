@@ -26,3 +26,17 @@
 
 - 构建：`go build ./...`
 - 测试：`go test ./...`
+
+## MCP 服务端（约束）
+
+`/mcp` 是给 AI 客户端用的 MCP 端点，实现位于 `internal/mcp/`。
+改动前先读 [`.github/MCP.md`](.github/MCP.md)，其中固定了这些约束：
+
+- 读工具任意用；新增（`create_*` / `add_*` / 幂等打卡）直接写入；修改/删除默认 `dry_run=true` 只返回预览，显式 `dry_run=false` 才执行；
+- 删除只做软删除（`*Delete`），不提供 `*Purge` 与批量操作；
+- 未配置 `QIANSI_TOKEN` 时端点返回 503，不允许默认开放；`QIANSI_MCP_WRITE=0` 可退回纯只读；
+- 无状态（无 SSE、无 session），工具只能调用 `internal/store`，禁止在 `internal/mcp` 写 SQL；
+- 写前必须校验：日期归一化、金额 > 0、枚举白名单、联系人存在，创建/修改默认查重；
+- 修改只覆盖传入字段；事件未传 `expense`/`gift` 时保留原值，显式 `null` 才清除；
+- 金额单位统一为「分」，分页有上限，内部错误不外泄；
+- 新增工具必须同步更新 `.github/MCP.md` 的工具表与 `internal/mcp/server_test.go`。

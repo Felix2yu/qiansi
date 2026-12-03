@@ -73,6 +73,7 @@ func New(s *store.Store, cfg *config.Config) *API {
 	api.registerNotify(r)
 	api.registerBackup(r)
 	api.registerExport(r)
+	api.registerMCP(r)
 	registerDashboard(r, api)
 
 	return api
@@ -82,8 +83,10 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) { a.Router.Serve
 
 // authGuard 可选的访问令牌校验。
 //
-// 未配置 QIANSI_TOKEN 时完全放行，保持自托管单机场景的开箱即用；
-// 一旦配置，所有 /api 与 /uploads 请求都必须携带正确的 Bearer 令牌。
+// 未配置 QIANSI_TOKEN 时 /api 与 /uploads 完全放行，保持自托管单机场景的开箱即用；
+// MCP 端点例外：没有令牌时它自己返回 503，因为 MCP 客户端无法依赖浏览器同源，
+// 裸奔等于把整库只读权限交给同一网络里的任何进程。
+// 一旦配置，所有 /api、/uploads 与 /mcp 请求都必须携带正确的 Bearer 令牌。
 // 静态资源（SPA 页面本身）不校验，因为页面不含数据。
 func (a *API) authGuard(next http.Handler) http.Handler {
 	token := a.Cfg.Token
@@ -92,7 +95,7 @@ func (a *API) authGuard(next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if !strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/uploads/") {
+		if !strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/uploads/") && p != "/mcp" {
 			next.ServeHTTP(w, r)
 			return
 		}

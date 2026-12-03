@@ -20,6 +20,7 @@ import (
 	"github.com/qiansi/app/internal/backup"
 	"github.com/qiansi/app/internal/config"
 	"github.com/qiansi/app/internal/db"
+	"github.com/qiansi/app/internal/mcp"
 	"github.com/qiansi/app/internal/notify"
 	"github.com/qiansi/app/internal/store"
 )
@@ -38,6 +39,8 @@ func main() {
 	}
 
 	cfg := config.Load()
+	// MCP serverInfo 里回报构建版本；与二进制本身同一来源。
+	mcp.Version = version
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
