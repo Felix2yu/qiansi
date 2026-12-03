@@ -279,18 +279,20 @@
   const TEMPLATES = [
     { name: '见面聊天', title: '见面', summary: '聊了聊近况', has_gift: false },
     { name: '一起吃饭', title: '吃饭', summary: '', has_gift: false },
-    { name: '送礼', title: '送礼', summary: '', has_gift: true, gift: '' },
+    { name: '送礼', title: '送礼', summary: '', has_gift: true },
     { name: '电话/微信', title: '通话', summary: '', has_gift: false },
     { name: '运动出游', title: '一起运动', summary: '', has_gift: false }
   ];
 
+  // 模板只补空缺、不覆盖已填：标题写到一半、礼物勾了又填了说明，
+  // 点一下模板就被抹掉，等于帮倒忙。gift 文本完全不动，勾选只增不减。
   function applyTemplate(t: (typeof TEMPLATES)[number]) {
     form = {
       ...form,
-      title: t.title,
+      title: form.title.trim() || t.title,
       summary: form.summary || t.summary,
-      has_gift: t.has_gift,
-      gift: t.has_gift ? form.gift || t.gift || '' : ''
+      has_gift: form.has_gift || t.has_gift,
+      gift: form.gift
     };
   }
 
@@ -561,7 +563,7 @@
             bind:value={peopleQuery}
             oninput={scheduleSearch}
             placeholder="搜索联系人"
-            class="q-input w-36 !py-1.5 pl-7 text-xs"
+            class="q-input q-ico-l !w-36 !py-1.5 !text-xs"
           />
         </div>
       </div>

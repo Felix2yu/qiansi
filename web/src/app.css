@@ -505,6 +505,15 @@ a {
 .q-textarea::placeholder {
   color: var(--q-faint);
 }
+/* 图标压边输入框：搜索/清除图标绝对定位在内沿，输入文字给图标让位。
+   必须走组件类而不是 pl-9 之类的工具类——q-input 的 padding 是未分层规则，
+   会压过 Tailwind 分层的工具类，写了也不生效，图标就和文字重叠了。 */
+.q-input.q-ico-l {
+  padding-left: 2.2rem;
+}
+.q-input.q-ico-r {
+  padding-right: 2.2rem;
+}
 .q-input:focus,
 .q-select:focus,
 .q-textarea:focus {

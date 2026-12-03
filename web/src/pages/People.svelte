@@ -392,7 +392,7 @@
           style="color: var(--q-faint);"
         />
         <input
-          class="q-input !py-2 pr-9 pl-9"
+          class="q-input q-ico-l q-ico-r !py-2"
           placeholder="搜索姓名、备注…"
           bind:value={q}
           onkeydown={(e) => e.key === 'Enter' && load()}

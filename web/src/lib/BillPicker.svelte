@@ -92,7 +92,7 @@
           bind:value={q}
           oninput={schedule}
           placeholder="搜索备注 / 商家 / 地点"
-          class="q-input !py-2 pl-8"
+          class="q-input q-ico-l !py-2"
         />
       </div>
       <input

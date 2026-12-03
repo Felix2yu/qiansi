@@ -225,7 +225,7 @@
             bind:value={filterQuery}
             onkeydown={(e) => e.key === 'Enter' && load()}
             placeholder="搜索标题 / 地点 / 备注"
-            class="q-input !py-2 pl-9"
+            class="q-input q-ico-l !py-2"
           />
         </div>
         <select
