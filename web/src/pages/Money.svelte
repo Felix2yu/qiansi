@@ -354,7 +354,7 @@
         bind:value={filterKind}
         onchange={() => load()}
         aria-label="按类别筛选"
-        class="q-select !py-2"
+        class="q-select q-select--auto !py-2"
       >
         <option value="">全部类别</option>
         <option value="loan">借还</option>
@@ -366,13 +366,13 @@
         bind:value={filterSettled}
         onchange={() => load()}
         aria-label="按结清状态筛选"
-        class="q-select !py-2"
+        class="q-select q-select--auto !py-2"
       >
         <option value="">结清与否</option>
         <option value="0">未结清</option>
         <option value="1">已结清</option>
       </select>
-      <div class="flex items-center gap-1.5">
+      <div class="flex min-w-0 flex-wrap items-center gap-1.5">
         <input
           type="date"
           bind:value={filterFrom}
@@ -404,7 +404,7 @@
           >
             {out ? '出' : '入'}
           </div>
-          <div class="min-w-0 flex-1">
+          <div class="min-w-40 flex-1">
             <div class="truncate text-sm font-medium">
               {who(t)}{t.title && ` · ${t.title}`}
             </div>

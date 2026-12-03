@@ -601,7 +601,7 @@
   {/if}
 </div>
 
-<div class="mt-4 flex items-center justify-between gap-2">
+<div class="q-form-actions mt-4 flex items-center justify-between gap-2">
   {#if editId && onremove}
     <button
       class="q-btn q-btn--danger-ghost"

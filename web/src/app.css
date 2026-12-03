@@ -532,6 +532,10 @@ a {
 html.dark .q-select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239c917c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
+/* 工具条里的下拉按内容宽度，不继承 .q-select 的 width:100%（否则桌面被拉到整行） */
+.q-select--auto {
+  width: auto;
+}
 
 /* ---------- 筛选 chip 与分段控件 ---------- */
 
@@ -576,6 +580,9 @@ html.dark .q-select {
 /* 分段选择器 */
 .q-seg {
   display: inline-flex;
+  /* 窄屏下按钮组可换行，避免 nowrap 的按钮把整行撑出屏幕（设置页实测溢出 25~55px） */
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 2px;
   padding: 3px;
   background: var(--q-surface-2);
@@ -716,7 +723,11 @@ html.dark .q-select {
   width: 100%;
   max-width: 34rem;
   max-height: 90vh;
-  overflow-y: auto;
+  /* 面板不整体滚动：滚动交给 body，head/foot 始终固定可见，
+     否则长表单要把内容滚到底才能看到「保存/取消」。 */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--q-surface);
   border: 1px solid var(--q-border);
   border-radius: 18px;
@@ -731,6 +742,7 @@ html.dark .q-select {
   align-items: center;
   gap: 0.6rem;
   padding: 1.05rem 1.25rem 0.6rem;
+  flex: none;
 }
 .q-modal__title {
   flex: 1;
@@ -742,6 +754,10 @@ html.dark .q-select {
 }
 .q-modal__body {
   padding: 0.4rem 1.25rem 1.25rem;
+  /* min-height:0 是 flex 子项可滚动的前提；否则内容撑开后 foot 被挤出面板 */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 .q-modal__foot {
   display: flex;
@@ -750,6 +766,18 @@ html.dark .q-select {
   padding: 0.9rem 1.25rem;
   border-top: 1px solid var(--q-border);
   margin-top: 0.4rem;
+  flex: none;
+}
+/* 表单组件把按钮写在 body 内（非 foot snippet），长表单滚到底才能点保存。
+   用 sticky 把按钮区钉在 body 滚动容器底部；负 margin 抵消 body 的下内边距。 */
+.q-modal__body .q-form-actions {
+  position: sticky;
+  bottom: -1.25rem;
+  z-index: 2;
+  margin-bottom: -1.25rem;
+  padding: 0.75rem 0 1.25rem;
+  background: var(--q-surface);
+  border-top: 1px solid var(--q-border);
 }
 
 /* ---------- 空状态 ---------- */
@@ -823,12 +851,15 @@ html.dark .q-select {
   display: flex;
   min-height: 100%;
 }
+/* 显隐由本文件统一控制：.q-side 是未分层规则，会压过 Tailwind 工具层的
+   hidden/md:flex（工具层在 @layer 内，优先级低于未分层样式），故不能靠 class
+   上的 hidden 隐藏。与 .q-topbar 对称：默认隐藏，宽屏才显示。 */
 .q-side {
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 30;
   width: 248px;
-  display: flex;
+  display: none;
   flex-direction: column;
   background: color-mix(in srgb, var(--q-surface) 94%, var(--q-bg));
   border-right: 1px solid var(--q-border);
@@ -841,6 +872,9 @@ html.dark .q-select {
 @media (min-width: 768px) {
   .q-shell {
     padding-left: 248px;
+  }
+  .q-side {
+    display: flex;
   }
   .q-main {
     padding-top: 0;
@@ -1002,6 +1036,7 @@ html.dark .q-select {
   font-size: 0.66rem;
   color: var(--q-faint);
   letter-spacing: 0.06em;
+  white-space: nowrap;
 }
 
 /* 移动端顶栏 */

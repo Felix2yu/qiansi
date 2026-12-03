@@ -232,13 +232,13 @@
           bind:value={filterType}
           onchange={() => load()}
           aria-label="按类型筛选"
-          class="q-select !py-2"
+          class="q-select q-select--auto !py-2"
         >
           <option value="">全部类型</option>
           {#each types as t (t.id)}<option value={String(t.id)}>{t.name}</option>{/each}
         </select>
         <!-- 日期区间：手填的两个框，起止都给才限死，只给一个就是「从某天起 / 到某天止」 -->
-        <div class="flex items-center gap-1.5">
+        <div class="flex min-w-0 flex-wrap items-center gap-1.5">
           <input
             type="date"
             bind:value={filterFrom}

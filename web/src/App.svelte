@@ -244,7 +244,7 @@
 
 <div class="q-shell">
   <!-- 桌面侧栏 -->
-  <aside class="q-side hidden md:flex">
+  <aside class="q-side">
     <div class="q-brand">
       <div class="q-brand__seal"><img src="/favicon.svg" alt="牵丝" /></div>
       <div>
@@ -298,7 +298,7 @@
     </nav>
 
     <div class="q-side__foot">
-      <span class="q-side__ver">v0.1 · local-only</span>
+      <span class="q-side__ver" title="v0.1 · local-only">v0.1</span>
       <!-- 金额打码：投屏/截图场景一键遮住所有 ¥ 数字，再点恢复 -->
       <button
         class="q-iconbtn"

@@ -473,7 +473,7 @@
     <PersonRelEditor personId={person.id} onchange={() => onrelchange?.()} />
   {/if}
 
-  <div class="mt-1 flex justify-end gap-2">
+  <div class="q-form-actions mt-1 flex justify-end gap-2">
     <button class="q-btn q-btn--ghost" onclick={() => oncancel?.()}>取消</button>
     <button class="q-btn q-btn--primary" disabled={saving} onclick={submit}>
       {saving ? '保存中…' : '保存'}
