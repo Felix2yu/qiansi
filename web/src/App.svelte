@@ -260,6 +260,7 @@
         oninput={runSearch}
         onkeydown={onSearchKey}
         placeholder="搜索人物、往来、对话…"
+        autocomplete="off"
       />
       {#if searchOpen && searchResults.length > 0}
         <div class="q-searchpop">
@@ -408,6 +409,7 @@
           onkeydown={onSearchKey}
           placeholder="搜索人物、往来、对话…"
           class="q-input !py-2"
+          autocomplete="off"
         />
         <button
           class="q-btn q-btn--subtle q-btn--sm shrink-0"

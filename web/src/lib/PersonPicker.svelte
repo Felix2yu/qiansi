@@ -212,6 +212,7 @@
           style="background: transparent; color: var(--q-text); border: 0;"
           {placeholder}
           aria-label="搜索联系人"
+          autocomplete="off"
         />
         <button type="button" class="q-iconbtn !h-6 !w-6" title="收起" onclick={hide}>
           <X size={13} />

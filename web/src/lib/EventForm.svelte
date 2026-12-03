@@ -564,6 +564,7 @@
             oninput={scheduleSearch}
             placeholder="搜索联系人"
             class="q-input q-ico-l !w-36 !py-1.5 !text-xs"
+            autocomplete="off"
           />
         </div>
       </div>
