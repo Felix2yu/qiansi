@@ -122,12 +122,15 @@ func TestAPIAuthGuard(t *testing.T) {
 		headers map[string]string
 		want    int
 	}{
-		{"api 无 token", http.MethodGet, "/api/v1/health", nil, http.StatusUnauthorized},
-		{"api 错误 token", http.MethodGet, "/api/v1/health", map[string]string{"Authorization": "Bearer nope"}, http.StatusUnauthorized},
-		{"api 空 Bearer", http.MethodGet, "/api/v1/health", map[string]string{"Authorization": "Bearer "}, http.StatusUnauthorized},
-		{"api Bearer 正确", http.MethodGet, "/api/v1/health", map[string]string{"Authorization": "Bearer secret"}, http.StatusOK},
-		{"api X-Qiansi-Token 正确", http.MethodGet, "/api/v1/health", map[string]string{"X-Qiansi-Token": "secret"}, http.StatusOK},
-		{"api 空 Bearer 回落 header", http.MethodGet, "/api/v1/health", map[string]string{"Authorization": "Bearer ", "X-Qiansi-Token": "secret"}, http.StatusOK},
+		// 探活端点免鉴权：容器 HEALTHCHECK 与反代只能裸访问
+		{"health 免鉴权", http.MethodGet, "/api/v1/health", nil, http.StatusOK},
+		{"health 带错 token 也放行", http.MethodGet, "/api/v1/health", map[string]string{"Authorization": "Bearer nope"}, http.StatusOK},
+		{"api 无 token", http.MethodGet, "/api/v1/settings/", nil, http.StatusUnauthorized},
+		{"api 错误 token", http.MethodGet, "/api/v1/settings/", map[string]string{"Authorization": "Bearer nope"}, http.StatusUnauthorized},
+		{"api 空 Bearer", http.MethodGet, "/api/v1/settings/", map[string]string{"Authorization": "Bearer "}, http.StatusUnauthorized},
+		{"api Bearer 正确", http.MethodGet, "/api/v1/settings/", map[string]string{"Authorization": "Bearer secret"}, http.StatusOK},
+		{"api X-Qiansi-Token 正确", http.MethodGet, "/api/v1/settings/", map[string]string{"X-Qiansi-Token": "secret"}, http.StatusOK},
+		{"api 空 Bearer 回落 header", http.MethodGet, "/api/v1/settings/", map[string]string{"Authorization": "Bearer ", "X-Qiansi-Token": "secret"}, http.StatusOK},
 		{"uploads 无 token", http.MethodGet, "/uploads/a.png", nil, http.StatusUnauthorized},
 		{"uploads 有 token 但路由不存在", http.MethodGet, "/uploads/a.png", map[string]string{"X-Qiansi-Token": "secret"}, http.StatusNotFound},
 		{"静态资源不校验", http.MethodGet, "/", nil, http.StatusNotFound},

@@ -86,7 +86,8 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) { a.Router.Serve
 // 未配置 QIANSI_TOKEN 时 /api 与 /uploads 完全放行，保持自托管单机场景的开箱即用；
 // MCP 端点例外：没有令牌时它自己返回 503，因为 MCP 客户端无法依赖浏览器同源，
 // 裸奔等于把整库只读权限交给同一网络里的任何进程。
-// 一旦配置，所有 /api、/uploads 与 /mcp 请求都必须携带正确的 Bearer 令牌。
+// 一旦配置，除 GET/HEAD /api/v1/health（探活用）外，所有 /api、/uploads 与 /mcp
+// 请求都必须携带正确的 Bearer 令牌。
 // 静态资源（SPA 页面本身）不校验，因为页面不含数据。
 func (a *API) authGuard(next http.Handler) http.Handler {
 	token := a.Cfg.Token
@@ -95,6 +96,12 @@ func (a *API) authGuard(next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
+		// 健康检查免鉴权：响应体是固定的 {"status":"ok"}，不含任何数据。
+		// 容器 HEALTHCHECK 与反代探活都只能裸访问，配了令牌也必须探得通。
+		if p == "/api/v1/health" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if !strings.HasPrefix(p, "/api/") && !strings.HasPrefix(p, "/uploads/") && p != "/mcp" && p != "/mcp/" {
 			next.ServeHTTP(w, r)
 			return

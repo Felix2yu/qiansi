@@ -106,7 +106,7 @@ func TestAPIAuthSessionFlow(t *testing.T) {
 
 	// 换令牌后旧 cookie 立即作废（密钥就是令牌本身）
 	other := apiTokenServer(t, "another-token")
-	if rec := apiCall(other, http.MethodGet, "/api/v1/health", withCookie); rec.Code != http.StatusUnauthorized {
+	if rec := apiCall(other, http.MethodGet, "/api/v1/settings/", withCookie); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("令牌不同却接受了旧 cookie => %d，期望 401", rec.Code)
 	}
 }
