@@ -6,6 +6,7 @@
   import PageHeader from '../lib/ui/PageHeader.svelte';
   import Empty from '../lib/ui/Empty.svelte';
   import LoadError from '../lib/ui/LoadError.svelte';
+  import DatePicker from '../lib/ui/DatePicker.svelte';
   import { route, navigate } from '../lib/router';
   import PersonPicker from '../lib/PersonPicker.svelte';
   import { selfFirst, personLabel, loadSelf } from '../lib/self.svelte';
@@ -237,22 +238,20 @@
           <option value="">全部类型</option>
           {#each types as t (t.id)}<option value={String(t.id)}>{t.name}</option>{/each}
         </select>
-        <!-- 日期区间：手填的两个框，起止都给才限死，只给一个就是「从某天起 / 到某天止」 -->
+        <!-- 日期区间：起止都给才限死，只给一个就是「从某天起 / 到某天止」 -->
         <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-          <input
-            type="date"
+          <DatePicker
             bind:value={filterFrom}
             onchange={() => load()}
-            aria-label="起始日期"
-            class="q-input !py-2"
+            compact
+            placeholder="起始日期"
           />
           <span class="text-xs" style="color: var(--q-muted);">至</span>
-          <input
-            type="date"
+          <DatePicker
             bind:value={filterTo}
             onchange={() => load()}
-            aria-label="截止日期"
-            class="q-input !py-2"
+            compact
+            placeholder="截止日期"
           />
         </div>
         {#if anyFilter}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { API, GENDER_OPTIONS, type Person, type Category, type Tag } from './api';
+  import DatePicker from './ui/DatePicker.svelte';
   import PersonPicker from './PersonPicker.svelte';
   import PersonRelEditor from './PersonRelEditor.svelte';
   import { toast } from './toast.svelte';
@@ -373,7 +374,7 @@
     </div>
   </div>
   <div class="grid grid-cols-2 items-center gap-2">
-    <input type="date" class="q-input" bind:value={form.birthday} />
+    <DatePicker bind:value={form.birthday} placeholder="生日（可不填）" />
     <label class="flex cursor-pointer items-center gap-2 text-sm" style="color: var(--q-muted);">
       <input type="checkbox" bind:checked={form.birthday_is_lunar} /> 按农历提醒
     </label>

@@ -6,6 +6,7 @@
   import PageHeader from '../lib/ui/PageHeader.svelte';
   import Empty from '../lib/ui/Empty.svelte';
   import LoadError from '../lib/ui/LoadError.svelte';
+  import DatePicker from '../lib/ui/DatePicker.svelte';
   import { personLabel, loadSelf } from '../lib/self.svelte';
   import PersonPicker from '../lib/PersonPicker.svelte';
   import { toast, errText } from '../lib/toast.svelte';
@@ -298,7 +299,7 @@
           <option value="other">对方说</option>
           <option value="me">我说</option>
         </select>
-        <input type="date" bind:value={form.said_at} class="q-input" />
+        <DatePicker bind:value={form.said_at} placeholder="说话日期" />
       </div>
       <textarea
         class="q-textarea"
@@ -312,12 +313,7 @@
         <input type="checkbox" bind:checked={form.is_promise} /> 这是一个承诺（可设置到期）
       </label>
       {#if form.is_promise}
-        <input
-          type="date"
-          bind:value={form.due_date}
-          class="q-input"
-          placeholder="到期日期（可选）"
-        />
+        <DatePicker bind:value={form.due_date} placeholder="到期日期（可选）" />
       {/if}
     </div>
     {#snippet foot()}

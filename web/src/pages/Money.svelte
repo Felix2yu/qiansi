@@ -16,6 +16,7 @@
   import PageHeader from '../lib/ui/PageHeader.svelte';
   import Empty from '../lib/ui/Empty.svelte';
   import LoadError from '../lib/ui/LoadError.svelte';
+  import DatePicker from '../lib/ui/DatePicker.svelte';
   import { personLabel, loadSelf } from '../lib/self.svelte';
   import { dict, ensure } from '../lib/dict.svelte';
   import PersonPicker from '../lib/PersonPicker.svelte';
@@ -373,21 +374,14 @@
         <option value="1">已结清</option>
       </select>
       <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-        <input
-          type="date"
+        <DatePicker
           bind:value={filterFrom}
           onchange={() => load()}
-          aria-label="起始日期"
-          class="q-input !py-2"
+          compact
+          placeholder="起始日期"
         />
         <span class="text-xs" style="color: var(--q-muted);">至</span>
-        <input
-          type="date"
-          bind:value={filterTo}
-          onchange={() => load()}
-          aria-label="截止日期"
-          class="q-input !py-2"
-        />
+        <DatePicker bind:value={filterTo} onchange={() => load()} compact placeholder="截止日期" />
       </div>
       {#if anyFilter}
         <button class="q-btn q-btn--ghost q-btn--sm" onclick={clearFilters}>清除筛选</button>
@@ -505,8 +499,8 @@
       />
       <input bind:value={form.title} class="q-input" placeholder="标题（如：生日礼物）" />
       <div class="grid grid-cols-2 gap-2">
-        <input type="date" bind:value={form.occurred_at} class="q-input" />
-        <input type="date" bind:value={form.due_date} class="q-input" placeholder="到期（可选）" />
+        <DatePicker bind:value={form.occurred_at} />
+        <DatePicker bind:value={form.due_date} placeholder="到期（可选）" />
       </div>
       <select bind:value={form.event_id} class="q-select">
         <option value="">关联事件（可选）</option>
@@ -570,7 +564,7 @@
           placeholder="本次还款（元）"
           class="q-input"
         />
-        <input type="date" bind:value={repayDate} class="q-input" />
+        <DatePicker bind:value={repayDate} />
         <input bind:value={repayNote} placeholder="备注（可选）" class="q-input" />
       </div>
     </div>

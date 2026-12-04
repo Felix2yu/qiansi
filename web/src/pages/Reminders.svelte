@@ -8,6 +8,7 @@
   import PageHeader from '../lib/ui/PageHeader.svelte';
   import Empty from '../lib/ui/Empty.svelte';
   import LoadError from '../lib/ui/LoadError.svelte';
+  import DatePicker from '../lib/ui/DatePicker.svelte';
   import { Plus, Check, Undo2, Bell } from '@lucide/svelte';
   import { toast, errText } from '../lib/toast.svelte';
   import { ask } from '../lib/ask.svelte';
@@ -277,7 +278,7 @@
   <Modal wide onclose={closeForm} title={editId ? '编辑待办' : '新建待办'}>
     <div class="q-stack--tight flex flex-col">
       <input bind:value={form.title} class="q-input" placeholder="待办内容" />
-      <input type="date" bind:value={form.due_at} class="q-input" />
+      <DatePicker bind:value={form.due_at} placeholder="截止日期" />
       <PersonPicker
         bind:value={form.person_id}
         selectedName={pickedName}

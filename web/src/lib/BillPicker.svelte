@@ -4,6 +4,7 @@
   import { toast } from './toast.svelte';
   import { Search, ExternalLink, RefreshCw } from '@lucide/svelte';
   import Modal from './ui/Modal.svelte';
+  import DatePicker from './ui/DatePicker.svelte';
 
   // 从货殖挑账单挂到这次往来上。搜索在服务端做（密钥只留在后端），
   // 这里只负责「输入 → 展示 → 勾选 → 交回 id」，不缓存账单本体。
@@ -95,21 +96,9 @@
           class="q-input q-ico-l !py-2"
         />
       </div>
-      <input
-        type="date"
-        bind:value={from}
-        onchange={() => run()}
-        aria-label="起始日期"
-        class="q-input w-auto !py-2 text-xs"
-      />
+      <DatePicker bind:value={from} onchange={() => run()} compact placeholder="起始日期" />
       <span class="text-xs" style="color: var(--q-muted);">至</span>
-      <input
-        type="date"
-        bind:value={to}
-        onchange={() => run()}
-        aria-label="截止日期"
-        class="q-input w-auto !py-2 text-xs"
-      />
+      <DatePicker bind:value={to} onchange={() => run()} compact placeholder="截止日期" />
       <button
         type="button"
         class="q-iconbtn q-iconbtn--border"

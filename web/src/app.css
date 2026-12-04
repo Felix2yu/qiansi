@@ -537,6 +537,205 @@ html.dark .q-select {
   width: auto;
 }
 
+/* ---------- 日期/时间选择浮层 ---------- */
+/* 与 q-* 家族一样保持未分层：日历格子的颜色/尺寸是组件语义，不能被工具类覆盖。
+   颜色全走 CSS 变量，html.dark 换变量即自动适配暗色，无需另写规则。 */
+
+.q-cal,
+.q-time {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  z-index: 40;
+  background: var(--q-surface);
+  border: 1px solid var(--q-border-strong);
+  border-radius: var(--q-radius-sm);
+  box-shadow: var(--q-shadow-pop);
+  padding: 0.55rem;
+  animation: q-pop 0.16s ease;
+}
+.q-cal {
+  width: 17.5rem;
+  max-width: calc(100vw - 1.5rem);
+}
+.q-cal--flip {
+  left: auto;
+  right: 0;
+}
+/* 触发框右沿的日历小图标：纯装饰，点击交给输入框本身 */
+.q-cal__ico {
+  position: absolute;
+  right: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--q-faint);
+  pointer-events: none;
+}
+
+.q-cal__head {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-bottom: 0.35rem;
+}
+.q-cal__nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  flex: none;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--q-muted);
+  cursor: pointer;
+}
+.q-cal__nav:hover {
+  background: color-mix(in srgb, var(--q-text) 8%, transparent);
+  color: var(--q-text);
+}
+.q-cal__title {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--q-text);
+  font-weight: 600;
+  font-size: 0.86rem;
+  padding: 0.32rem 0.4rem;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.q-cal__title:hover {
+  background: color-mix(in srgb, var(--q-text) 8%, transparent);
+}
+
+.q-cal__week,
+.q-cal__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.q-cal__wk {
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--q-faint);
+  padding: 0.15rem 0 0.25rem;
+}
+/* 月份/年份网格：列数不同，格子复用 q-cal__day */
+.q-cal__mgrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+}
+.q-cal__day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.15rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--q-text);
+  font-size: 0.82rem;
+  cursor: pointer;
+  padding: 0;
+}
+.q-cal__day:hover {
+  background: var(--q-surface-2);
+}
+.q-cal__day--dim {
+  color: var(--q-faint);
+}
+/* 键盘光标所在的日子：细描边，区别于选中填充 */
+.q-cal__day--cur {
+  box-shadow: inset 0 0 0 1px var(--q-border-strong);
+}
+.q-cal__day--today {
+  position: relative;
+  font-weight: 600;
+}
+.q-cal__day--today::after {
+  content: '';
+  position: absolute;
+  bottom: 0.18rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0.26rem;
+  height: 0.26rem;
+  border-radius: 50%;
+  background: var(--q-theme);
+}
+.q-cal__day--sel {
+  background: var(--q-theme);
+  color: var(--q-on-theme);
+  font-weight: 600;
+}
+.q-cal__day--sel.q-cal__day--today::after {
+  background: var(--q-on-theme);
+}
+.q-cal__day:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.q-cal__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--q-border);
+}
+
+/* 时间选择（时/分网格）：格子更小一号，塞进设置页的行内布局 */
+.q-time {
+  width: 14.5rem;
+  max-width: calc(100vw - 1.5rem);
+}
+.q-time__cap {
+  font-size: 0.72rem;
+  color: var(--q-faint);
+  margin: 0.1rem 0 0.25rem;
+}
+.q-time__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  margin-bottom: 0.3rem;
+}
+.q-time__cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.85rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--q-text);
+  font-size: 0.78rem;
+  cursor: pointer;
+  padding: 0;
+}
+.q-time__cell:hover {
+  background: var(--q-surface-2);
+}
+.q-time__cell--sel {
+  background: var(--q-theme);
+  color: var(--q-on-theme);
+  font-weight: 600;
+}
+.q-time__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--q-border);
+}
+
 /* ---------- 筛选 chip 与分段控件 ---------- */
 
 .q-chip {

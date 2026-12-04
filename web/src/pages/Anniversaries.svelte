@@ -7,6 +7,7 @@
   import PageHeader from '../lib/ui/PageHeader.svelte';
   import Empty from '../lib/ui/Empty.svelte';
   import LoadError from '../lib/ui/LoadError.svelte';
+  import DatePicker from '../lib/ui/DatePicker.svelte';
   import { toast, errText } from '../lib/toast.svelte';
   import { ask } from '../lib/ask.svelte';
   import { RECOVER_NOTE, trashOne } from '../lib/trash';
@@ -196,7 +197,7 @@
         placeholder="自属（倒数日）"
       />
       <input bind:value={form.title} class="q-input" placeholder="标题（如：妈妈生日）" />
-      <input type="date" bind:value={form.date} class="q-input" />
+      <DatePicker bind:value={form.date} placeholder="日期" />
       <div class="flex items-center gap-5">
         <label
           class="flex cursor-pointer items-center gap-2 text-sm select-none"

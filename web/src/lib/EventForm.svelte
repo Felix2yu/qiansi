@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { API, todayLocal, toFen, yuan, type Event, type EventType, type EventBill } from './api';
+  import DatePicker from './ui/DatePicker.svelte';
   import { selfFirst, personLabel, loadSelf, isSelf } from './self.svelte';
   import { dict, ensure } from './dict.svelte';
   import { searchPeople, resolvePeople, type PersonLite } from './personSearch';
@@ -376,7 +377,7 @@
           <option value={t.id}>{t.name}{t.is_meeting === false ? ' · 不算见面' : ''}</option>
         {/each}
       </select>
-      <input type="date" class="q-input" bind:value={form.event_date} />
+      <DatePicker bind:value={form.event_date} />
     </div>
 
     <div class="q-stack--tight flex flex-col">

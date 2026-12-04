@@ -11,6 +11,7 @@
   } from '../lib/api';
   import TermList from '../lib/TermList.svelte';
   import PageHeader from '../lib/ui/PageHeader.svelte';
+  import TimePicker from '../lib/ui/TimePicker.svelte';
   import {
     Download,
     Upload,
@@ -1057,12 +1058,7 @@
             {:else}
               <label class="flex items-center gap-1.5 text-xs" style="color: var(--q-muted);">
                 时间
-                <input
-                  type="time"
-                  bind:value={status.schedule.at}
-                  aria-label="执行时间"
-                  class="q-input"
-                />
+                <TimePicker bind:value={status.schedule.at} placeholder="执行时间" />
               </label>
             {/if}
 
