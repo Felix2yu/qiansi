@@ -47,11 +47,10 @@ jobs:
       binary-name: qiansi
       image-name: ghcr.io/felix2yu/qiansi
       web-dir: web
-      # 前端不打进二进制：运行时由 QIANSI_WEB_DIR 指向 /app/web/dist，
-      # 产物统一摆到仓库根 dist/ 供 Dockerfile COPY
+      # 前端 go:embed 进二进制：stage 到 internal/web/dist 再编译（保留 .gitkeep）
       frontend-stage-command: |
-        mkdir -p dist
-        cp -R web/dist/. dist/
+        mkdir -p internal/web/dist
+        cp -R web/dist/. internal/web/dist/
 
   release:
     if: github.event_name == 'release'
@@ -63,9 +62,7 @@ jobs:
       main-package: ./cmd/server
       binary-name: qiansi
       web-dir: web
+      # 单文件发布：前端 embed 进二进制，不再另发 web-dist.zip
       frontend-stage-command: |
-        mkdir -p dist
-        cp -R web/dist/. dist/
-      # 二进制不含前端，单独把静态资源打成 zip 一并发布
-      pre-build-command: python3 -c "import shutil; shutil.make_archive('dist/web-dist','zip','web/dist')"
-      extra-files: dist/web-dist.zip
+        mkdir -p internal/web/dist
+        cp -R web/dist/. internal/web/dist/

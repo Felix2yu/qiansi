@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -23,6 +24,7 @@ import (
 	"github.com/qiansi/app/internal/mcp"
 	"github.com/qiansi/app/internal/notify"
 	"github.com/qiansi/app/internal/store"
+	"github.com/qiansi/app/internal/web"
 )
 
 func main() {
@@ -228,51 +230,83 @@ func safeFileServer(root string) http.Handler {
 }
 
 func spaHandler(cfg *config.Config) http.HandlerFunc {
-	// Look for built SPA in this order: web/dist, web, QIANSI_WEB_DIR
+	// 磁盘优先（开发热更新 / QIANSI_WEB_DIR 覆盖），否则用 go:embed 内嵌产物。
 	candidates := []string{"web/dist", "web"}
 	if v := os.Getenv("QIANSI_WEB_DIR"); v != "" {
 		candidates = append([]string{v}, candidates...)
 	}
 	for _, c := range candidates {
-		if _, err := os.Stat(filepath.Join(c, "index.html")); err == nil {
-			log.Printf("[web] serving SPA from %s", c)
-			fs := http.Dir(c)
-			fileServer := http.FileServer(fs)
-			indexFile := filepath.Join(c, "index.html")
-			return func(w http.ResponseWriter, r *http.Request) {
-				path := r.URL.Path
-				f, err := fs.Open(path)
-				if err == nil {
-					f.Close()
-					// /assets/ 下的产物文件名带内容 hash，改版即换名，可以放心让浏览器永久缓存；
-					// 其余（含 index.html）必须每次校验，否则前端更新发不出去。
-					if strings.HasPrefix(path, "/assets/") {
-						w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-					} else {
-						w.Header().Set("Cache-Control", "no-cache")
-					}
-					// Go 的 mime 表不认识 .webmanifest，会当成 text/plain 发出去，
-					// 而 Safari 只接受 application/manifest+json，否则直接忽略清单。
-					if strings.HasSuffix(path, ".webmanifest") {
-						w.Header().Set("Content-Type", "application/manifest+json")
-					}
-					fileServer.ServeHTTP(w, r)
-					return
-				}
-				// fallback to index.html for SPA routes
-				w.Header().Set("Cache-Control", "no-cache")
-				http.ServeFile(w, r, indexFile)
-			}
+		index := filepath.Join(c, "index.html")
+		if web.HasBuildDir(c) {
+			log.Printf("[web] serving SPA from disk: %s", c)
+			return diskSPA(c, index)
 		}
+	}
+	if web.HasBuild() {
+		log.Println("[web] serving SPA from go:embed")
+		return embedSPA()
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write([]byte(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>牵丝</title></head>
 <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:560px;margin:8vh auto;padding:0 24px;color:#333">
 <h1 style="margin-bottom:8px">牵丝</h1>
-<p style="color:#666">后端 API 已启动，前端 SPA 尚未构建。</p>
-<p><code>cd web &amp;&amp; pnpm install &amp;&amp; pnpm run build</code> 然后重启即可。</p>
+<p style="color:#666">后端 API 已启动，未找到前端产物。</p>
+<p>构建时 <code>web/dist</code> 会 stage 进 <code>internal/web/dist</code> 并 go:embed；本地请先 <code>cd web && pnpm install && pnpm run build</code>。</p>
 <p>当前后端已在 <a href="/api/v1/health">/api/v1/health</a> 提供服务。</p>
 </body></html>`))
+	}
+}
+
+// spaHeaders 命中静态文件时的缓存/MIME 头：/assets/* 带 hash 可永久缓存，
+// 其余（含 index.html）必须 no-cache，否则前端更新发不出去。
+func spaHeaders(w http.ResponseWriter, path string) {
+	if strings.HasPrefix(path, "/assets/") {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	if strings.HasSuffix(path, ".webmanifest") {
+		w.Header().Set("Content-Type", "application/manifest+json")
+	}
+}
+
+// diskSPA：磁盘目录托管。indexName 为绝对路径，SPA 路由用 http.ServeFile 回退。
+func diskSPA(dir, indexName string) http.HandlerFunc {
+	fs := http.Dir(dir)
+	fileServer := http.FileServer(fs)
+	return func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		if f, err := fs.Open(path); err == nil {
+			f.Close()
+			spaHeaders(w, path)
+			fileServer.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFile(w, r, indexName)
+	}
+}
+
+// embedSPA：go:embed 产物托管。index 相对 FS 根为 "index.html"。
+func embedSPA() http.HandlerFunc {
+	staticFS := http.FS(web.FS())
+	fileServer := http.FileServer(staticFS)
+	return func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		if f, err := staticFS.Open(path); err == nil {
+			f.Close()
+			spaHeaders(w, path)
+			fileServer.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		b, err := fs.ReadFile(web.FS(), "index.html")
+		if err != nil {
+			http.Error(w, "index not found", http.StatusInternalServerError)
+			return
+		}
+		w.Write(b)
 	}
 }

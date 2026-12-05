@@ -50,7 +50,7 @@ docker compose up -d
 |---|---|---|
 | `QIANSI_ADDR` | `:8080` | HTTP 监听地址 |
 | `QIANSI_DATA_DIR` | `data` | 数据目录（数据库、上传文件；镜像内已固定为 `/app/data`） |
-| `QIANSI_WEB_DIR` | — | 前端静态文件目录（镜像内已固定为 `/app/web/dist`，一般无需设置） |
+| `QIANSI_WEB_DIR` | — | 可选：覆盖前端来源的磁盘目录。默认单二进制已内嵌前端（go:embed），一般无需设置 |
 | `QIANSI_TOKEN` | — | 访问令牌。设置后 `/api/`、`/uploads/` 与 `/mcp` 需要 `Authorization: Bearer <token>`；不设则前两者放行，`/mcp` 保持关闭（503） |
 | `QIANSI_MCP_WRITE` | `1` | MCP 是否开放写工具。设为 `0` 后退回纯只读 |
 | `QIANSI_CORS_ORIGINS` | — | 允许跨域的来源，逗号分隔。默认不返回 CORS 头（仅同源可用） |

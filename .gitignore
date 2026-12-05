@@ -1,5 +1,5 @@
-# build artifacts
-dist/
+# build artifacts（只锚定仓库根：internal/web/dist 是 embed 位，需入库占位）
+/dist/
 bin/
 *.log
 
@@ -15,6 +15,9 @@ bun.lock
 bun.lockb
 web/dist/
 web/.svelte-check/
+# embed 位：产物不入库，只留 .gitkeep 让未构建时 //go:embed all:dist 也能编译
+internal/web/dist/*
+!internal/web/dist/.gitkeep
 
 # build artifacts
 /qiansi

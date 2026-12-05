@@ -7,12 +7,11 @@
 BIN  := bin/qiansi
 MAIN := ./cmd/server
 
-## 产出 $(BIN)。前端产物同时摆进根 dist/（Dockerfile 的 COPY 源）与 embed 位置
+## 产出 $(BIN)。前端 stage 进 internal/web/dist 供 go:embed，单文件自带前端
 build:
 	cd web && pnpm install --frozen-lockfile && pnpm run build
-	rm -rf dist
-	mkdir -p dist
-	cp -R web/dist/. dist/
+	mkdir -p internal/web/dist
+	cp -R web/dist/. internal/web/dist/
 	mkdir -p bin
 	go build -trimpath -ldflags "-s -w" -o $(BIN) $(MAIN)
 
@@ -38,4 +37,7 @@ docker: build
 	docker build -t qiansi:dev .
 
 clean:
-	rm -rf bin dist web/dist
+	rm -rf bin web/dist
+	rm -rf internal/web/dist
+	mkdir -p internal/web/dist
+	touch internal/web/dist/.gitkeep
