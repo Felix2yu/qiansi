@@ -39,12 +39,20 @@
     !!(filterPerson || filterQuery.trim() || filterType || filterFrom || filterTo)
   );
 
+  // 关键字边打边查（与侧栏全局搜索同一节奏）；回车仍立即查，不强迫用户找按钮
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  function scheduleSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => load(), 250);
+  }
+
   function clearFilters() {
     filterPerson = '';
     filterQuery = '';
     filterType = '';
     filterFrom = '';
     filterTo = '';
+    clearTimeout(searchTimer);
     void load();
   }
 
@@ -224,7 +232,12 @@
           />
           <input
             bind:value={filterQuery}
-            onkeydown={(e) => e.key === 'Enter' && load()}
+            oninput={scheduleSearch}
+            onkeydown={(e) => {
+              if (e.key !== 'Enter') return;
+              clearTimeout(searchTimer);
+              load();
+            }}
             placeholder="搜索标题 / 地点 / 备注"
             class="q-input q-ico-l !py-2"
           />
@@ -238,21 +251,27 @@
           <option value="">全部类型</option>
           {#each types as t (t.id)}<option value={String(t.id)}>{t.name}</option>{/each}
         </select>
-        <!-- 日期区间：起止都给才限死，只给一个就是「从某天起 / 到某天止」 -->
-        <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-          <DatePicker
-            bind:value={filterFrom}
-            onchange={() => load()}
-            compact
-            placeholder="起始日期"
-          />
+        <!-- 日期区间：起止都给才限死，只给一个就是「从某天起 / 到某天止」。
+             整组 shrink-0，空间不够时由外层工具条整行换行——组内 flex-wrap
+             会把「起始」和「至/截止」拆到两行，至字悬空特别怪 -->
+        <div class="flex shrink-0 items-center gap-1.5">
+          <div class="w-40">
+            <DatePicker
+              bind:value={filterFrom}
+              onchange={() => load()}
+              compact
+              placeholder="起始日期"
+            />
+          </div>
           <span class="text-xs" style="color: var(--q-muted);">至</span>
-          <DatePicker
-            bind:value={filterTo}
-            onchange={() => load()}
-            compact
-            placeholder="截止日期"
-          />
+          <div class="w-40">
+            <DatePicker
+              bind:value={filterTo}
+              onchange={() => load()}
+              compact
+              placeholder="截止日期"
+            />
+          </div>
         </div>
         {#if anyFilter}
           <button class="q-btn q-btn--ghost q-btn--sm" onclick={clearFilters}>清除筛选</button>

@@ -373,15 +373,25 @@
         <option value="0">未结清</option>
         <option value="1">已结清</option>
       </select>
-      <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-        <DatePicker
-          bind:value={filterFrom}
-          onchange={() => load()}
-          compact
-          placeholder="起始日期"
-        />
+      <!-- 整组 shrink-0：组内 flex-wrap 会把起始/至/截止拆行（同往来页） -->
+      <div class="flex shrink-0 items-center gap-1.5">
+        <div class="w-40">
+          <DatePicker
+            bind:value={filterFrom}
+            onchange={() => load()}
+            compact
+            placeholder="起始日期"
+          />
+        </div>
         <span class="text-xs" style="color: var(--q-muted);">至</span>
-        <DatePicker bind:value={filterTo} onchange={() => load()} compact placeholder="截止日期" />
+        <div class="w-40">
+          <DatePicker
+            bind:value={filterTo}
+            onchange={() => load()}
+            compact
+            placeholder="截止日期"
+          />
+        </div>
       </div>
       {#if anyFilter}
         <button class="q-btn q-btn--ghost q-btn--sm" onclick={clearFilters}>清除筛选</button>
