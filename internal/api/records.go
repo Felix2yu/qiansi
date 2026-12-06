@@ -87,6 +87,9 @@ func (a *API) eventCreate(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		store.Event
 		ParticipantIDs []string `json:"participant_ids"`
+		// Expenses 多行开销明细。指针区分「没传」与「传了空数组（清空）」。
+		// 未传时回落到单笔 expense_fen（旧客户端）。
+		Expenses *[]expenseLine `json:"expenses"`
 	}
 	if err := decode(r, &body); err != nil {
 		writeErr(w, 400, err.Error())
@@ -111,7 +114,7 @@ func (a *API) eventCreate(w http.ResponseWriter, r *http.Request) {
 	if len(body.Event.Locations) > 0 {
 		body.Event.Location = strings.Join(body.Event.Locations, " · ")
 	}
-	expense, err := eventExpense(&body.Event, body.ParticipantIDs)
+	expenses, err := eventExpenseLines(&body.Event, body.ParticipantIDs, body.Expenses)
 	if err != nil {
 		writeErr(w, 400, err.Error())
 		return
@@ -120,11 +123,25 @@ func (a *API) eventCreate(w http.ResponseWriter, r *http.Request) {
 		badRequestErr(w, err)
 		return
 	}
-	if err := a.Store.EventCreate(r.Context(), &body.Event, body.ParticipantIDs, expense); err != nil {
+	if err := a.Store.EventCreate(r.Context(), &body.Event, body.ParticipantIDs, expenses); err != nil {
 		writeStoreErr(w, err)
 		return
 	}
+	// 回读一次：expense_fen / form_expenses 是投影，新建结构体上还没有合计
+	if full, err := a.Store.EventGet(r.Context(), body.Event.ID); err == nil {
+		writeJSON(w, 200, full)
+		return
+	}
 	writeJSON(w, 200, body.Event)
+}
+
+// expenseLine 是请求体里的一行开销明细（金额单位：分）。
+type expenseLine struct {
+	ID         string `json:"id,omitempty"`
+	Title      string `json:"title,omitempty"`
+	AmountFen  int    `json:"amount_fen"`
+	PersonID   string `json:"person_id,omitempty"`
+	OccurredAt string `json:"occurred_at,omitempty"`
 }
 
 func cleanStrings(in []string) []string {
@@ -141,25 +158,72 @@ func cleanStrings(in []string) []string {
 	return out
 }
 
-// eventExpense 把事件表单上的开销金额翻译成要落账的那笔往来。
-// 金额为空/0 时返回 nil，交给 store 在事务里清掉旧账。
-func eventExpense(e *store.Event, participantIDs []string) (*store.EventExpense, error) {
-	if e.ExpenseFen <= 0 {
+// eventExpenseLines 把请求里的开销翻译成要落账的明细列表。
+//
+// expenses 指针非 nil：以数组为准（空数组＝清空表单开销）。
+// expenses 为 nil：回落到旧的单笔 expense_fen / expense_person_id。
+// 返回 nil 表示「这一场没有表单开销」，store 会在事务里清掉认领行。
+func eventExpenseLines(e *store.Event, participantIDs []string, expenses *[]expenseLine) ([]*store.EventExpense, error) {
+	if expenses == nil {
+		if e.ExpenseFen <= 0 {
+			return nil, nil
+		}
+		person := e.ExpensePersonID
+		if person == "" && len(participantIDs) > 0 {
+			person = participantIDs[0]
+		}
+		if person == "" {
+			return nil, errors.New("记录开销需要至少一位参与人（或指定开销归属人）")
+		}
+		return []*store.EventExpense{{
+			PersonID:   person,
+			AmountFen:  e.ExpenseFen,
+			Title:      e.Title,
+			OccurredAt: e.EventDate,
+		}}, nil
+	}
+	if len(*expenses) == 0 {
 		return nil, nil
 	}
-	person := e.ExpensePersonID
-	if person == "" && len(participantIDs) > 0 {
-		person = participantIDs[0]
+	out := make([]*store.EventExpense, 0, len(*expenses))
+	for i, line := range *expenses {
+		if line.AmountFen <= 0 {
+			return nil, fmt.Errorf("expenses[%d].amount_fen 必须大于 0", i)
+		}
+		person := line.PersonID
+		if person == "" && len(participantIDs) > 0 {
+			person = participantIDs[0]
+		}
+		if person == "" {
+			return nil, fmt.Errorf("expenses[%d] 记录开销需要至少一位参与人（或指定 person_id）", i)
+		}
+		occurred := line.OccurredAt
+		if occurred == "" {
+			occurred = e.EventDate
+		}
+		title := line.Title
+		if title == "" {
+			title = e.Title
+		}
+		out = append(out, &store.EventExpense{
+			ID:         line.ID,
+			PersonID:   person,
+			AmountFen:  line.AmountFen,
+			Title:      title,
+			OccurredAt: occurred,
+		})
 	}
-	if person == "" {
-		return nil, errors.New("记录开销需要至少一位参与人（或指定开销归属人）")
+	return out, nil
+}
+
+// hasExpenseAmount 判断这批明细里有没有要落账的金额（账单权威冲突检查用）。
+func hasExpenseAmount(expenses []*store.EventExpense) bool {
+	for _, ex := range expenses {
+		if ex != nil && ex.AmountFen > 0 {
+			return true
+		}
 	}
-	return &store.EventExpense{
-		PersonID:   person,
-		AmountFen:  e.ExpenseFen,
-		Title:      e.Title,
-		OccurredAt: e.EventDate,
-	}, nil
+	return false
 }
 
 // prepareEventGift 把事件表单上的礼金翻译成要落账的那笔往来（N2）。
@@ -194,6 +258,8 @@ func (a *API) eventUpdate(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		store.Event
 		ParticipantIDs []string `json:"participant_ids"`
+		// Expenses 指针：未传＝沿用旧 expense_fen 语义；传空数组＝清空；传列表＝整体替换
+		Expenses *[]expenseLine `json:"expenses"`
 	}
 	if err := decode(r, &body); err != nil {
 		writeErr(w, 400, err.Error())
@@ -218,9 +284,14 @@ func (a *API) eventUpdate(w http.ResponseWriter, r *http.Request) {
 	if len(body.Event.Locations) > 0 {
 		body.Event.Location = strings.Join(body.Event.Locations, " · ")
 	}
+	expenses, err := eventExpenseLines(&body.Event, body.ParticipantIDs, body.Expenses)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
 	// 有货殖账单时手填开销一律不认：账单是权威，两边同时写会让同一笔钱算两次。
-	// 前端已把输入框置为只读，这里拦的是绕过界面的调用（脚本、旧版本页面）。
-	if body.Event.ExpenseFen > 0 {
+	// 前端已把输入区置为只读，这里拦的是绕过界面的调用（脚本、旧版本页面）。
+	if hasExpenseAmount(expenses) {
 		has, err := a.Store.EventHasBills(r.Context(), id)
 		if err != nil {
 			writeStoreErr(w, err)
@@ -231,17 +302,16 @@ func (a *API) eventUpdate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	expense, err := eventExpense(&body.Event, body.ParticipantIDs)
-	if err != nil {
-		writeErr(w, 400, err.Error())
-		return
-	}
 	if err := prepareEventGift(&body.Event, body.ParticipantIDs); err != nil {
 		badRequestErr(w, err)
 		return
 	}
-	if err := a.Store.EventUpdate(r.Context(), &body.Event, body.ParticipantIDs, expense); err != nil {
+	if err := a.Store.EventUpdate(r.Context(), &body.Event, body.ParticipantIDs, expenses); err != nil {
 		writeStoreErr(w, err)
+		return
+	}
+	if full, err := a.Store.EventGet(r.Context(), id); err == nil {
+		writeJSON(w, 200, full)
 		return
 	}
 	writeJSON(w, 200, body.Event)

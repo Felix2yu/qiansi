@@ -65,14 +65,14 @@
 | `qiansi_create_reminder` | 新增自定义提醒 | 否 |
 | `qiansi_create_person` | 新增联系人，默认查重 | 否 |
 | `qiansi_create_transaction` | 新增礼金/借还/开销/其它账目 | 否 |
-| `qiansi_create_event` | 新增往来，可带开销与礼金 | 否 |
+| `qiansi_create_event` | 新增往来，可带多行开销明细（`expenses`）或单笔 `expense` 与礼金 | 否 |
 
 ### 修改（默认 dry-run）
 
 | 工具 | 用途 |
 |---|---|
 | `qiansi_update_person` | 改联系人字段，未传字段保持不变 |
-| `qiansi_update_event` | 改往来；未传 expense/gift 保留原值，显式 null 清除 |
+| `qiansi_update_event` | 改往来；未传 expense/expenses/gift 保留原值，显式 null（或 `expenses: []`）清除 |
 | `qiansi_update_transaction` | 改账目字段 |
 | `qiansi_update_memo` | 改对话/承诺 |
 | `qiansi_update_reminder` | 改提醒 |
@@ -114,8 +114,9 @@
 
 - **只覆盖传入的字段**：先 `Get` 当前记录，再用参数逐字段覆盖，未传字段保留原值。
   这是与网页端 PUT 整行覆盖最大的区别，不能直接把手里的半截结构体丢给 `Update`。
-- 事件要单独处理关联账目：未传 `expense` / `gift` 时从当前事件还原，否则 `EventUpdate`
-  会把认领的开销/礼金清掉；显式传 `null` 才表示清除。
+- 事件要单独处理关联账目：未传 `expense` / `expenses` / `gift` 时从当前事件还原，否则 `EventUpdate`
+  会把认领的开销明细/礼金清掉；显式传 `null`（或 `expenses: []`）才表示清除。
+  开销优先用 `expenses` 数组分笔（晚饭、门票各一条），单笔 `expense` 仅作兼容。
 - 修改后重新跑与新增同一套校验（日期、金额、枚举、查重），不要假设旧值一定合法。
 - 生日变更后调用 `SyncBirthdayAnniversary`，失败只回 warning，不回滚联系人本身。
 

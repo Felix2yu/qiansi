@@ -130,7 +130,7 @@ func TestEventStore_EventCRUDWithParticipantsAndExpenses(t *testing.T) {
 	e.Locations = nil
 	e.Location = "静安"
 	e.TypeID = nil
-	if err := s.EventUpdate(ctx, e, []string{p2.ID}, &EventExpense{PersonID: p2.ID, AmountFen: 8000, Title: "新年聚餐2", OccurredAt: "2026-03-01"}); err != nil {
+	if err := s.EventUpdate(ctx, e, []string{p2.ID}, []*EventExpense{{ PersonID: p2.ID, AmountFen: 8000, Title: "新年聚餐2", OccurredAt: "2026-03-01" }}); err != nil {
 		t.Fatalf("EventUpdate: %v", err)
 	}
 	// 手工挂账原样保留：事件表单没有资格改写用户的账
@@ -215,7 +215,7 @@ func TestEventStore_EventExpenseAtomic(t *testing.T) {
 
 	// 建事件即带开销：一条 out/expense，事件上读得到金额
 	e := &Event{Title: "茶馆", EventDate: "2026-04-01"}
-	if err := s.EventCreate(ctx, e, []string{p.ID}, &EventExpense{PersonID: p.ID, AmountFen: 12000, Title: e.Title, OccurredAt: e.EventDate}); err != nil {
+	if err := s.EventCreate(ctx, e, []string{p.ID}, []*EventExpense{{ PersonID: p.ID, AmountFen: 12000, Title: e.Title, OccurredAt: e.EventDate }}); err != nil {
 		t.Fatalf("EventCreate: %v", err)
 	}
 	got, err := s.EventGet(ctx, e.ID)
@@ -229,7 +229,7 @@ func TestEventStore_EventExpenseAtomic(t *testing.T) {
 
 	// 改金额：沿用同一行，不新增
 	e.Title = "茶馆二遇"
-	if err := s.EventUpdate(ctx, e, []string{p.ID}, &EventExpense{PersonID: p.ID, AmountFen: 9000, Title: e.Title, OccurredAt: e.EventDate}); err != nil {
+	if err := s.EventUpdate(ctx, e, []string{p.ID}, []*EventExpense{{ PersonID: p.ID, AmountFen: 9000, Title: e.Title, OccurredAt: e.EventDate }}); err != nil {
 		t.Fatalf("EventUpdate: %v", err)
 	}
 	list := expenses(e.ID)
@@ -238,7 +238,7 @@ func TestEventStore_EventExpenseAtomic(t *testing.T) {
 	}
 
 	// 开销归属人不存在：整个更新回滚，事件标题与金额都保持原样
-	if err := s.EventUpdate(ctx, e, []string{p.ID}, &EventExpense{PersonID: "ghost", AmountFen: 100, Title: e.Title, OccurredAt: e.EventDate}); err == nil {
+	if err := s.EventUpdate(ctx, e, []string{p.ID}, []*EventExpense{{ PersonID: "ghost", AmountFen: 100, Title: e.Title, OccurredAt: e.EventDate }}); err == nil {
 		t.Fatalf("非法归属人应报错")
 	}
 	got, err = s.EventGet(ctx, e.ID)
@@ -285,7 +285,7 @@ func TestEventStore_EventExpenseKeepsManualTx(t *testing.T) {
 	}
 
 	// 场景二：填了开销 → 新认领一笔，手工挂账不改写
-	if err := s.EventUpdate(ctx, e, []string{p.ID}, &EventExpense{PersonID: p.ID, AmountFen: 3000, Title: "饭局", OccurredAt: e.EventDate}); err != nil {
+	if err := s.EventUpdate(ctx, e, []string{p.ID}, []*EventExpense{{ PersonID: p.ID, AmountFen: 3000, Title: "饭局", OccurredAt: e.EventDate }}); err != nil {
 		t.Fatalf("EventUpdate(expense): %v", err)
 	}
 	got, err := s.EventGet(ctx, e.ID)
@@ -303,7 +303,7 @@ func TestEventStore_EventExpenseKeepsManualTx(t *testing.T) {
 		t.Fatalf("ExpenseFen = %d, 期望 8000", got.ExpenseFen)
 	}
 	// 重复保存同一金额：认领行更新，不新增
-	if err := s.EventUpdate(ctx, e, []string{p.ID}, &EventExpense{PersonID: p.ID, AmountFen: 3000, Title: "饭局", OccurredAt: e.EventDate}); err != nil {
+	if err := s.EventUpdate(ctx, e, []string{p.ID}, []*EventExpense{{ PersonID: p.ID, AmountFen: 3000, Title: "饭局", OccurredAt: e.EventDate }}); err != nil {
 		t.Fatalf("EventUpdate(again): %v", err)
 	}
 	list, err := s.EventExpenses(ctx, e.ID)

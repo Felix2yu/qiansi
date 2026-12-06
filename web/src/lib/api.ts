@@ -144,6 +144,8 @@ export type Event = {
   expense_fen?: number;
   expense_person_id?: string;
   expenses?: Transaction[];
+  /** 表单认领的开销明细（可多笔：晚饭/门票…）；与手工挂账的 expenses 列表不同 */
+  form_expenses?: EventFormExpense[];
   /** 关联的货殖账单（1:N）。有账单时 expense_fen 是账单之和，手填金额不再计入 */
   bills?: EventBill[];
   bill_count?: number;
@@ -151,7 +153,17 @@ export type Event = {
   gift_amount_fen?: number;
   gift_direction?: 'out' | 'in' | string;
   gift_person_id?: string;
-  /** 事件认领的那笔开销（表单开销字段只认这一条；手工挂账不在其列） */ expense_transaction_id?: string;
+  /** 事件认领的第一笔表单开销（兼容字段；多笔见 form_expenses） */ expense_transaction_id?: string;
+};
+
+/** 往来表单里的一行开销明细（金额单位：分） */
+export type EventFormExpense = {
+  id?: string;
+  person_id: string;
+  amount_fen: number;
+  title?: string;
+  occurred_at?: string;
+  person_name?: string;
 };
 
 /** 往来关联的一条货殖账单（快照）。账单本体在货殖，删除请去货殖操作。 */

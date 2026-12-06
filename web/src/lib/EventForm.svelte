@@ -34,8 +34,6 @@
 
   let loading = $state(false);
   let saving = $state(false);
-  // 编辑时原有关联开销，用于删除时提示是否解挂账目
-  let originExpenseFen = $state(0);
   // 参与人较多时不能平铺全量，这里按关键字搜
   let peopleQuery = $state('');
   let candidates = $state<PersonLite[]>([]);
@@ -52,12 +50,27 @@
   let bills = $state<EventBill[]>([]);
   let showBillPicker = $state(false);
   let billBusy = $state(false);
+  // 开销明细多行：每行标题 + 金额 + 归属人，保存时各生成一笔 expense
+  type ExpenseRow = {
+    /** 已有表单认领行的 id；新建行为空 */
+    id: string;
+    title: string;
+    amount_yuan: string;
+    person_id: string;
+  };
+  let expenseRows = $state<ExpenseRow[]>([]);
+  // 编辑时原有关联开销合计，用于删除时提示是否解挂账目
+  let originExpenseFen = $state(0);
 
   // 只数支出账单：与后端 eventColumns 的口径一致（入账/转账不是这次往来的花费）
   const billsSum = $derived(
     bills.reduce((n, b) => (b.type === 'expense' ? n + (b.amount_fen || 0) : n), 0)
   );
   const hasBills = $derived(bills.length > 0);
+  // 手填明细合计（与货殖账单互斥展示）
+  const expenseRowsSum = $derived(
+    expenseRows.reduce((n, r) => n + Math.max(0, toFen(r.amount_yuan)), 0)
+  );
 
   type Form = {
     title: string;
@@ -68,8 +81,6 @@
     gift: string;
     summary: string;
     participant_ids: string[];
-    expense_yuan: string;
-    expense_person_id: string;
     gift_yuan: string;
     gift_direction: string;
     gift_person_id: string;
@@ -85,12 +96,14 @@
       gift: '',
       summary: '',
       participant_ids: [...(preset?.participant_ids || [])],
-      expense_yuan: '',
-      expense_person_id: '',
       gift_yuan: '',
       gift_direction: 'out',
       gift_person_id: ''
     };
+  }
+
+  function blankExpenseRow(): ExpenseRow {
+    return { id: '', title: '', amount_yuan: '', person_id: '' };
   }
 
   let form = $state<Form>(blank());
@@ -104,6 +117,7 @@
     else {
       form = blank();
       originExpenseFen = 0;
+      expenseRows = [];
       peopleQuery = '';
       bills = [];
     }
@@ -123,14 +137,33 @@
     try {
       const d = (await API.get(`/api/v1/events/${id}`)) as Event;
       if (seq !== loadSeq) return;
-      // 开销只认事件自己认领的那笔（expense_transaction_id 指针）。
-      // 用户从金钱页手工挂上来的 expense 也计入 expense_fen 合计，但表单不能
-      // 把它们预填成「事件的开销」——再保存一次就等于把别人的账复制成自己的。
-      const own = d.expense_transaction_id
-        ? (d.expenses || []).find((t) => t.id === d.expense_transaction_id)
-        : undefined;
-      originExpenseFen = d.expense_fen || own?.amount_fen || 0;
+      // 表单只编辑 form_expenses（认领明细）。金钱页手工挂上的 expense 会计入
+      // expense_fen 合计，但不能预填进表单再保存——那会把别人的账复制成自己的。
+      originExpenseFen = d.expense_fen || 0;
       bills = d.bills || [];
+      if (d.form_expenses?.length) {
+        expenseRows = d.form_expenses.map((ex) => ({
+          id: ex.id || '',
+          title: ex.title || '',
+          amount_yuan: (ex.amount_fen / 100).toFixed(2),
+          person_id: ex.person_id || ''
+        }));
+      } else if (d.expense_transaction_id) {
+        // 旧数据：只有单笔指针时，从 expenses 列表里对出那一笔
+        const own = (d.expenses || []).find((t) => t.id === d.expense_transaction_id);
+        expenseRows = own
+          ? [
+              {
+                id: own.id,
+                title: own.title || '',
+                amount_yuan: (own.amount_fen / 100).toFixed(2),
+                person_id: own.person_id || ''
+              }
+            ]
+          : [];
+      } else {
+        expenseRows = [];
+      }
       form = {
         title: d.title,
         type_id: d.type_id ?? 0,
@@ -140,8 +173,6 @@
         gift: d.gift || '',
         summary: d.summary || '',
         participant_ids: (d.participants || []).map((p) => p.id),
-        expense_yuan: own ? (own.amount_fen / 100).toFixed(2) : '',
-        expense_person_id: own?.person_id || '',
         // 礼金三项都从事件自带那笔账上读回，编辑时不改动就不该再复制一条
         gift_yuan: d.gift_amount_fen ? (d.gift_amount_fen / 100).toFixed(2) : '',
         gift_direction: d.gift_direction || 'out',
@@ -158,7 +189,11 @@
           )
         };
       }
-      void remember([...form.participant_ids, form.expense_person_id, form.gift_person_id]);
+      void remember([
+        ...form.participant_ids,
+        ...expenseRows.map((r) => r.person_id),
+        form.gift_person_id
+      ]);
     } catch (err) {
       toast.fail('读取往来失败', err);
       oncancel?.();
@@ -202,6 +237,10 @@
   // 开销/礼金没指定归属人时，后端会取首位参与人——把这个隐含默认显式写出来，
   // 不让用户以为「没选就是没归属」。
   const firstParticipantName = $derived(pickedPeople[0]?.name || '');
+  // 有金额的明细行（空行提交时跳过）
+  const filledExpenseRows = $derived(
+    expenseRows.filter((r) => toFen(r.amount_yuan) > 0)
+  );
   // 已选的人不再出现在候选里，点一下就是加人，不用去列表里找已选的那个
   const unmatched = $derived(candidates.filter((p) => !form.participant_ids.includes(p.id)));
 
@@ -313,21 +352,27 @@
       participant_ids: form.participant_ids
     };
     if (form.type_id) body.type_id = form.type_id;
-    const expenseFen = toFen(form.expense_yuan);
-    if (hasBills) {
-      // 开销以关联账单为准：这里既不上报手填金额、也不上报 0。
-      // 上报 0 会让 store 顺手删掉那笔历史账目，而它随时可能因为解除关联
-      // 重新生效——账单只是接了显示权，没资格删账。
-    } else if (expenseFen > 0) {
-      body.expense_fen = expenseFen;
-      if (form.expense_person_id) body.expense_person_id = form.expense_person_id;
-      else if (form.participant_ids.length === 0) {
-        toast.error('填写开销时需要选择参与人或指定开销归属人');
-        return;
+
+    // 开销明细：多行各成一笔；空金额行丢掉。有账单时整段不提交（账单是权威）。
+    if (!hasBills) {
+      const lines: any[] = [];
+      for (const r of filledExpenseRows) {
+        const fen = toFen(r.amount_yuan);
+        const person = r.person_id || form.participant_ids[0] || '';
+        if (!person) {
+          toast.error('填写开销时需要选择参与人或指定开销归属人');
+          return;
+        }
+        const line: any = { amount_fen: fen, person_id: person };
+        if (r.id) line.id = r.id;
+        const t = r.title.trim();
+        if (t) line.title = t;
+        lines.push(line);
       }
-    } else if (editId) {
-      body.expense_fen = 0; // 清空原有开销
+      // 始终上报 expenses：空数组＝清空；避免旧 expense_fen 语义误伤
+      body.expenses = lines;
     }
+
     if (giftFen > 0) {
       body.gift_amount_fen = giftFen;
       body.gift_direction = form.gift_direction === 'in' ? 'in' : 'out';
@@ -425,23 +470,59 @@
         </span>
       </div>
     {:else}
-      <div class="grid grid-cols-2 gap-2">
-        <input
-          type="number"
-          step="0.01"
-          min="0"
-          class="q-input"
-          placeholder="开销（元，可空）"
-          bind:value={form.expense_yuan}
-        />
-        <PersonPicker
-          bind:value={form.expense_person_id}
-          selectedName={known[form.expense_person_id]?.name || ''}
-          prefer={pickedPeople}
-          placeholder={firstParticipantName
-            ? `开销归属 · 默认 ${firstParticipantName}`
-            : '开销归属（需指定）'}
-        />
+      <div class="q-stack--tight flex flex-col">
+        <div class="flex items-center justify-between">
+          <div class="q-label !mb-0">开销明细（约饭、门票等，可多笔）</div>
+          <button
+            type="button"
+            class="q-btn q-btn--ghost q-btn--sm"
+            onclick={() => (expenseRows = [...expenseRows, blankExpenseRow()])}
+          >
+            + 添加一行
+          </button>
+        </div>
+        {#if expenseRows.length === 0}
+          <p class="q-hint !mt-0">没有开销可留空；要记多笔就点「添加一行」，每笔单独成账。</p>
+        {:else}
+          {#each expenseRows as row, i (i)}
+            <div class="grid grid-cols-[1fr_auto_1fr_auto] items-center gap-1.5">
+              <input
+                class="q-input !py-1.5 !text-sm"
+                placeholder="用途，如 晚饭"
+                bind:value={row.title}
+              />
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                class="q-input !w-24 !py-1.5 !text-sm"
+                placeholder="金额"
+                bind:value={row.amount_yuan}
+              />
+              <PersonPicker
+                bind:value={row.person_id}
+                selectedName={known[row.person_id]?.name || ''}
+                prefer={pickedPeople}
+                placeholder={firstParticipantName
+                  ? `归属 · 默认 ${firstParticipantName}`
+                  : '归属（需指定）'}
+              />
+              <button
+                type="button"
+                class="q-iconbtn shrink-0"
+                title="删除这一行"
+                onclick={() => (expenseRows = expenseRows.filter((_, j) => j !== i))}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          {/each}
+          {#if expenseRowsSum > 0}
+            <div class="text-right text-sm">
+              合计 <span class="q-num q-money font-semibold">¥{yuan(expenseRowsSum)}</span>
+            </div>
+          {/if}
+        {/if}
       </div>
     {/if}
 

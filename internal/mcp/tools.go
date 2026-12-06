@@ -531,8 +531,9 @@ func writeTools() []toolDef {
 		},
 		{
 			name: "qiansi_create_event",
-			description: "新增一场往来（写入数据），可同时带上这场往来的开销与礼金。" +
-				"participant_ids 是参与人；expense / gift 里的归属人缺省取首位参与人。",
+			description: "新增一场往来（写入数据），可同时带上这场往来的开销明细与礼金。" +
+				"participant_ids 是参与人；开销/礼金里的归属人缺省取首位参与人。" +
+				"开销可用 expenses 数组分笔记录（晚饭、门票等），也可用单笔 expense。",
 			schema: objectSchema(map[string]any{
 				"title":           stringProp("往来标题，如「张三婚礼」，必填"),
 				"event_date":      stringProp("发生日期 YYYY-MM-DD，必填"),
@@ -540,7 +541,13 @@ func writeTools() []toolDef {
 				"type_id":         intProp("事件类型 id，可先用 qiansi_taxonomy 查", 0, 0),
 				"locations":       stringArrayProp("地点列表"),
 				"summary":         stringProp("摘要"),
-				"expense": objectProp("这场往来的开销", map[string]any{
+				"expenses": arrayProp("开销明细列表（与 expense 二选一，优先）；每笔一条 expense 账", map[string]any{
+					"person_id":   stringProp("开销归属人，默认首位参与人"),
+					"amount_fen":  intProp("金额（分），必须大于 0", 1, 0),
+					"title":       stringProp("摘要，如「晚饭」「门票」"),
+					"occurred_at": stringProp("发生日期，默认沿用 event_date"),
+				}),
+				"expense": objectProp("单笔开销（兼容旧参数；有 expenses 时忽略）", map[string]any{
 					"person_id":   stringProp("开销归属人，默认首位参与人"),
 					"amount_fen":  intProp("金额（分），必须大于 0", 1, 0),
 					"title":       stringProp("摘要，默认沿用往来标题"),
@@ -789,7 +796,7 @@ func toolCreateEvent(ctx context.Context, st *store.Store, args map[string]any) 
 		e.TypeID = &typeID
 	}
 
-	var expense *store.EventExpense
+	var expenses []*store.EventExpense
 	if exp, ok := asObject(args, "expense"); ok {
 		amount := asInt(exp, "amount_fen", 0)
 		if err := positiveFen("expense.amount_fen", amount); err != nil {
@@ -809,11 +816,54 @@ func toolCreateEvent(ctx context.Context, st *store.Store, args map[string]any) 
 		if err != nil {
 			return nil, badInput("%s", err)
 		}
-		expense = &store.EventExpense{
+		expenses = append(expenses, &store.EventExpense{
 			PersonID:   pid,
 			AmountFen:  amount,
 			Title:      defaultString(asString(exp, "title"), title),
 			OccurredAt: occurredAt,
+		})
+	}
+	// expenses 数组优先于单笔 expense：晚饭/门票等多行明细
+	if list, ok := args["expenses"]; ok && list != nil {
+		arr, ok := list.([]any)
+		if !ok {
+			return nil, badInput("expenses 必须是数组")
+		}
+		if len(arr) == 0 {
+			expenses = nil
+		} else {
+			parsed := make([]*store.EventExpense, 0, len(arr))
+			for i, item := range arr {
+				m, ok := item.(map[string]any)
+				if !ok {
+					return nil, badInput("expenses[%d] 必须是对象", i)
+				}
+				amount := asInt(m, "amount_fen", 0)
+				if err := positiveFen(fmt.Sprintf("expenses[%d].amount_fen", i), amount); err != nil {
+					return nil, badInput("%s", err)
+				}
+				pid := asString(m, "person_id")
+				if pid == "" && len(participants) > 0 {
+					pid = participants[0]
+				}
+				if pid == "" {
+					return nil, badInput("记录开销需要至少一位参与人（或指定 person_id）")
+				}
+				if err := ensurePerson(ctx, st, pid); err != nil {
+					return nil, err
+				}
+				occurredAt, err := normDate("occurred_at", defaultString(asString(m, "occurred_at"), eventDate))
+				if err != nil {
+					return nil, badInput("%s", err)
+				}
+				parsed = append(parsed, &store.EventExpense{
+					PersonID:   pid,
+					AmountFen:  amount,
+					Title:      defaultString(asString(m, "title"), title),
+					OccurredAt: occurredAt,
+				})
+			}
+			expenses = parsed
 		}
 	}
 
@@ -845,7 +895,7 @@ func toolCreateEvent(ctx context.Context, st *store.Store, args map[string]any) 
 		e.GiftPersonID = pid
 	}
 
-	if err := st.EventCreate(ctx, e, participants, expense); err != nil {
+	if err := st.EventCreate(ctx, e, participants, expenses); err != nil {
 		return nil, storeErr(err)
 	}
 	return e, nil
@@ -966,6 +1016,19 @@ func stringArrayProp(desc string) map[string]any {
 		"type":        "array",
 		"description": desc,
 		"items":       map[string]any{"type": "string"},
+	}
+}
+
+// arrayProp 对象数组属性（如开销明细 expenses）。
+func arrayProp(desc string, itemProps map[string]any) map[string]any {
+	return map[string]any{
+		"type":        "array",
+		"description": desc,
+		"items": map[string]any{
+			"type":                 "object",
+			"properties":           itemProps,
+			"additionalProperties": false,
+		},
 	}
 }
 

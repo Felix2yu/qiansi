@@ -16,9 +16,9 @@ func TestEventBills_ExpenseFollowsBills(t *testing.T) {
 
 	e := &Event{Title: "喝茶", EventDate: "2026-10-20"}
 	e.ID = ""
-	if err := s.EventCreate(ctx, e, []string{p.ID}, &EventExpense{
+	if err := s.EventCreate(ctx, e, []string{p.ID}, []*EventExpense{{ 
 		PersonID: p.ID, AmountFen: 5000, Title: "喝茶", OccurredAt: "2026-10-20",
-	}); err != nil {
+	 }}); err != nil {
 		t.Fatalf("EventCreate: %v", err)
 	}
 
@@ -110,7 +110,7 @@ func TestEventBills_SumCountsExpenseOnly(t *testing.T) {
 	s := newTestStore(t)
 	p := evMustPerson(t, s, "老钱")
 	e := &Event{Title: "饭局", EventDate: "2026-10-22"}
-	if err := s.EventCreate(ctx, e, []string{p.ID}, &EventExpense{PersonID: p.ID, AmountFen: 5000, Title: "饭局", OccurredAt: e.EventDate}); err != nil {
+	if err := s.EventCreate(ctx, e, []string{p.ID}, []*EventExpense{{ PersonID: p.ID, AmountFen: 5000, Title: "饭局", OccurredAt: e.EventDate }}); err != nil {
 		t.Fatalf("EventCreate: %v", err)
 	}
 	if _, err := s.EventBillLink(ctx, &EventBill{EventID: e.ID, RemoteID: "e1", AmountFen: 8800, Type: "expense", TxDate: "2026-10-22"}); err != nil {

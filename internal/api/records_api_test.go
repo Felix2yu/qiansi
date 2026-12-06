@@ -273,6 +273,80 @@ func TestAPIRecords_EventUpdateCreatesMissingExpense(t *testing.T) {
 	}
 }
 
+// 多行开销：晚饭/门票各成一笔，合计进 expense_fen，form_expenses 带 id 可回写。
+func TestAPIRecords_EventMultiExpenses(t *testing.T) {
+	ts := newTestServer(t)
+	p := evAPIPerson(t, ts, "多行")
+
+	rec := ts.do(http.MethodPost, "/api/v1/events/", map[string]any{
+		"title": "周末游", "event_date": "2026-12-07", "participant_ids": []string{p},
+		"expenses": []map[string]any{
+			{"title": "晚饭", "amount_fen": 18000},
+			{"title": "门票", "amount_fen": 12000, "person_id": p},
+		},
+	})
+	if rec.Code != 200 {
+		t.Fatalf("多行创建失败: %d %s", rec.Code, rec.Body.String())
+	}
+	created := decodeMap(t, rec)
+	id := evAPIStr(created, "id")
+	form, _ := created["form_expenses"].([]any)
+	if len(form) != 2 {
+		t.Fatalf("form_expenses = %v", created["form_expenses"])
+	}
+	if n := evAPINum(created, "expense_fen"); n != 30000 {
+		t.Fatalf("expense_fen = %v, want 30000", created["expense_fen"])
+	}
+	row0 := form[0].(map[string]any)
+	if evAPIStr(row0, "title") != "晚饭" || evAPINum(row0, "amount_fen") != 18000 {
+		t.Fatalf("第一行: %v", row0)
+	}
+	ticketID := evAPIStr(form[1].(map[string]any), "id")
+	if ticketID == "" {
+		t.Fatalf("第二行缺少 id: %v", form[1])
+	}
+
+	// 改门票金额、去掉晚饭、加打车
+	rec = ts.do(http.MethodPut, "/api/v1/events/"+id, map[string]any{
+		"title": "周末游", "event_date": "2026-12-07", "participant_ids": []string{p},
+		"expenses": []map[string]any{
+			{"id": ticketID, "title": "门票", "amount_fen": 15000},
+			{"title": "打车", "amount_fen": 5000},
+		},
+	})
+	if rec.Code != 200 {
+		t.Fatalf("多行更新失败: %d %s", rec.Code, rec.Body.String())
+	}
+	got := ts.get("/api/v1/events/" + id)
+	if n := evAPINum(got, "expense_fen"); n != 20000 {
+		t.Fatalf("更新后 expense_fen = %v, want 20000", got["expense_fen"])
+	}
+	form, _ = got["form_expenses"].([]any)
+	if len(form) != 2 {
+		t.Fatalf("更新后 form_expenses = %v", form)
+	}
+	if evAPIStr(form[0].(map[string]any), "id") != ticketID {
+		t.Fatalf("应按 id 保留门票行: %v", form[0])
+	}
+
+	// 空数组清空
+	rec = ts.do(http.MethodPut, "/api/v1/events/"+id, map[string]any{
+		"title": "周末游", "event_date": "2026-12-07", "expenses": []any{},
+	})
+	if rec.Code != 200 {
+		t.Fatalf("清空失败: %d %s", rec.Code, rec.Body.String())
+	}
+	got = ts.get("/api/v1/events/" + id)
+	if v, present := got["form_expenses"]; present && v != nil {
+		if arr, ok := v.([]any); ok && len(arr) > 0 {
+			t.Fatalf("清空后 form_expenses = %v", v)
+		}
+	}
+	if _, present := got["expense_fen"]; present && evAPINum(got, "expense_fen") != 0 {
+		t.Fatalf("清空后 expense_fen = %v", got["expense_fen"])
+	}
+}
+
 // ===== Memos =====
 
 func TestAPIRecords_Memos(t *testing.T) {

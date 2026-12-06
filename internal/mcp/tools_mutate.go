@@ -64,7 +64,7 @@ func mutateTools() []toolDef {
 		{
 			name: "qiansi_update_event",
 			description: "修改一场往来（会写入数据）。默认 dry_run=true 只预览；确认后传 dry_run=false 执行。" +
-				"未传 expense/gift 时保留原有开销与礼金；显式传 null 表示清除。",
+				"未传 expense/expenses 时保留原有开销明细与礼金；显式传 null（或 expenses 空数组）表示清除。",
 			schema: objectSchema(map[string]any{
 				"event_id":        stringProp("往来 id，必填"),
 				"title":           stringProp("标题"),
@@ -73,7 +73,14 @@ func mutateTools() []toolDef {
 				"locations":       stringArrayProp("地点列表（整体替换）"),
 				"summary":         stringProp("摘要"),
 				"participant_ids": stringArrayProp("参与人 id 列表（整体替换）"),
-				"expense": objectProp("开销；不传保留原值，传 null 清除", map[string]any{
+				"expenses": arrayProp("开销明细列表（整体替换；不传保留，null/[] 清除）。每项可带 id 更新已有行", map[string]any{
+					"id":           stringProp("已有表单开销的 id，更新该行；省略则新建"),
+					"person_id":    stringProp("开销归属人"),
+					"amount_fen":   intProp("金额（分），必须大于 0", 1, 0),
+					"title":        stringProp("摘要"),
+					"occurred_at":  stringProp("发生日期 YYYY-MM-DD"),
+				}),
+				"expense": objectProp("单笔开销（兼容旧参数）；不传保留，null 清除", map[string]any{
 					"person_id":   stringProp("开销归属人"),
 					"amount_fen":  intProp("金额（分），必须大于 0", 1, 0),
 					"title":       stringProp("摘要"),
@@ -375,18 +382,49 @@ func toolUpdateEvent(ctx context.Context, st *store.Store, args map[string]any) 
 		return nil, badInput("event_date 不能为空")
 	}
 
-	// 未传 expense 时保留事件认领的那笔；传 null 表示清除。
-	existingExpense := eventExpenseOf(cur)
-	expense := existingExpense
-	if hasArg(args, "expense") {
+	// 未传 expense/expenses 时保留表单认领的开销明细；显式 null/空数组表示清除。
+	existingExpenses := eventExpensesOf(cur)
+	expenses := existingExpenses
+	if hasArg(args, "expenses") {
+		raw := args["expenses"]
+		if raw == nil {
+			expenses = nil
+		} else {
+			arr, ok := raw.([]any)
+			if !ok {
+				return nil, badInput("expenses 必须是数组或 null")
+			}
+			if len(arr) == 0 {
+				expenses = nil
+			} else {
+				parsed := make([]*store.EventExpense, 0, len(arr))
+				for i, item := range arr {
+					m, ok := item.(map[string]any)
+					if !ok {
+						return nil, badInput("expenses[%d] 必须是对象", i)
+					}
+					ex, err := parseEventExpense(ctx, st, m, participantIDs, next.EventDate, next.Title)
+					if err != nil {
+						return nil, err
+					}
+					ex.ID = asString(m, "id")
+					parsed = append(parsed, ex)
+				}
+				expenses = parsed
+			}
+		}
+	} else if hasArg(args, "expense") {
 		if exp, ok := asObject(args, "expense"); ok {
 			parsed, err := parseEventExpense(ctx, st, exp, participantIDs, next.EventDate, next.Title)
 			if err != nil {
 				return nil, err
 			}
-			expense = parsed
+			if len(existingExpenses) == 1 {
+				parsed.ID = existingExpenses[0].ID
+			}
+			expenses = []*store.EventExpense{parsed}
 		} else {
-			expense = nil
+			expenses = nil
 		}
 	}
 
@@ -433,7 +471,7 @@ func toolUpdateEvent(ctx context.Context, st *store.Store, args map[string]any) 
 	diffStrings(changes, "locations", cur.Locations, next.Locations)
 	diffSet(changes, "summary", cur.Summary, next.Summary)
 	diffStrings(changes, "participant_ids", participantIDsOf(cur.Participants), participantIDs)
-	diffSet(changes, "expense", existingExpense, expense)
+	diffSet(changes, "expenses", existingExpenses, expenses)
 	diffSet(changes, "gift", beforeGift, giftView{next.GiftAmountFen, next.GiftDirection, next.GiftPersonID})
 
 	if len(changes) == 0 {
@@ -444,7 +482,7 @@ func toolUpdateEvent(ctx context.Context, st *store.Store, args map[string]any) 
 			map[string]any{"id": cur.ID, "title": cur.Title, "event_date": cur.EventDate}, changes), nil
 	}
 
-	if err := st.EventUpdate(ctx, &next, participantIDs, expense); err != nil {
+	if err := st.EventUpdate(ctx, &next, participantIDs, expenses); err != nil {
 		return nil, storeErr(err)
 	}
 	return map[string]any{"dry_run": false, "action": "update_event", "event": next, "changes": changes}, nil
@@ -968,19 +1006,29 @@ func typeIDOf(v *int) int {
 	return *v
 }
 
-// eventExpenseOf 取出事件「认领」的那笔开销（不是手工挂上来的其它 expense）。
-func eventExpenseOf(e *store.Event) *store.EventExpense {
+// eventExpensesOf 取出事件表单认领的开销明细（不是手工挂上来的其它 expense）。
+func eventExpensesOf(e *store.Event) []*store.EventExpense {
+	if len(e.FormExpenses) > 0 {
+		out := make([]*store.EventExpense, len(e.FormExpenses))
+		for i, ex := range e.FormExpenses {
+			cp := *ex
+			out[i] = &cp
+		}
+		return out
+	}
+	// 回落：详情未带 form_expenses 时，用 expenses 列表里与指针对上的那条
 	if e.ExpenseTransactionID == "" {
 		return nil
 	}
 	for _, t := range e.Expenses {
 		if t.ID == e.ExpenseTransactionID {
-			return &store.EventExpense{
+			return []*store.EventExpense{{
+				ID:         t.ID,
 				PersonID:   t.PersonID,
 				AmountFen:  t.AmountFen,
 				Title:      t.Title,
 				OccurredAt: t.OccurredAt,
-			}
+			}}
 		}
 	}
 	return nil

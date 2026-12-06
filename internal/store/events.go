@@ -39,6 +39,10 @@ type Event struct {
 	// 用户从金钱页手工挂到本事件上的 expense 交易不在其列——事件表单的
 	// 开销字段只认领、只改动这一条，绝不按 event_id 批量删（同 GiftTransactionID）。
 	ExpenseTransactionID string `json:"expense_transaction_id,omitempty"`
+	// FormExpenses 是表单认领的开销明细（可多笔：晚饭/门票/打车…）。
+	// 金额真相在 transactions；expense_transaction_id 仍指向第一笔，兼容旧客户端。
+	// 金钱页手工挂到本事件的 expense 不在此列。
+	FormExpenses []*EventExpense `json:"form_expenses,omitempty"`
 	// 关联的货殖账单（1:N）。有账单时 expense_fen 取账单之和，见 eventColumns。
 	Bills     []*EventBill `json:"bills,omitempty"`
 	BillCount int          `json:"bill_count,omitempty"`
@@ -80,75 +84,212 @@ func decodeLocations(s string) []string {
 	return out
 }
 
-// EventExpense 是事件自带的那笔开销（kind='expense' 且 event_id 指向该事件）。
-// 金额的真相在 transactions 里，事件上的 expense_fen 只是它的投影。
+// EventExpense 是事件表单认领的一笔开销明细（kind='expense'）。
+// 金额的真相在 transactions 里；ID 非空表示更新已认领的那一条，空则新建。
 type EventExpense struct {
-	PersonID   string
-	AmountFen  int
-	Title      string
-	OccurredAt string
+	ID         string `json:"id,omitempty"`
+	PersonID   string `json:"person_id"`
+	AmountFen  int    `json:"amount_fen"`
+	Title      string `json:"title,omitempty"`
+	OccurredAt string `json:"occurred_at,omitempty"`
+	PersonName string `json:"person_name,omitempty"`
 }
 
-// applyEventExpense 在事件所在的事务里把「事件认领的那笔开销」对齐到 ex。
-//
-// 只认 events.expense_transaction_id 指向的那一条：用户从金钱页手工挂上来的
-// expense 交易（event_id 同样指向本事件）不在其列，保存事件既不改写它、也不删它。
-// 指针失效的两种情况都当作「没有认领」：账目被删（外键 ON DELETE SET NULL 已清列，
-// 但同一事务里读到的可能还是旧值）、被软删除进回收站，或被人改挂到了别的事件上
-// ——那种情况下它属于另一个事件。
-//
-// 这一步不能挪到 API 层事后补写：事件提交成功、开销写入失败（归属人被并发删掉、
-// 磁盘满、进程被杀）就会留下一张金额与账本对不上的事件，而且下次保存会再补一条。
-func applyEventExpense(ctx context.Context, tx *sql.Tx, e *Event, ex *EventExpense) error {
-	owned := e.ExpenseTransactionID
-	if owned != "" {
-		var evID sql.NullString
-		err := tx.QueryRowContext(ctx, "SELECT event_id FROM transactions WHERE id=? AND deleted_at IS NULL", owned).Scan(&evID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		if err != nil || !evID.Valid || evID.String != e.ID {
-			owned = ""
-		}
+// loadFormExpenseIDs 读出事件表单当前认领的开销 id 列表（保序、只要存活的）。
+// form_expense_ids 为空时回落到单笔指针，兼容迁移前的数据与旧写入路径。
+func loadFormExpenseIDs(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, eventID string) ([]string, error) {
+	var raw string
+	var legacy sql.NullString
+	if err := q.QueryRowContext(ctx, "SELECT COALESCE(form_expense_ids,'[]'), expense_transaction_id FROM events WHERE id=?", eventID).Scan(&raw, &legacy); err != nil {
+		return nil, err
 	}
-	if ex == nil || ex.AmountFen <= 0 {
-		// 只删自己认领的那笔；手工挂账留着（它可能因解除账单关联而重新生效）。
-		if owned != "" {
-			if _, err := tx.ExecContext(ctx, "DELETE FROM transactions WHERE id=?", owned); err != nil {
-				return err
-			}
-		}
-		if e.ExpenseTransactionID != "" {
-			// 指针失效（账目已不在）时也要落一个 NULL，别留永远认领不到的引用
-			if _, err := tx.ExecContext(ctx, "UPDATE events SET expense_transaction_id=NULL WHERE id=?", e.ID); err != nil {
-				return err
-			}
-			e.ExpenseTransactionID = ""
-		}
-		return nil
+	var ids []string
+	if err := json.Unmarshal([]byte(raw), &ids); err != nil {
+		ids = nil
 	}
-	if owned == "" {
-		owned = uuid.NewString()
-		_, err := tx.ExecContext(ctx, `INSERT INTO transactions(id,person_id,kind,direction,amount_fen,title,occurred_at,due_date,settled,settled_at,created_at,event_id)
-VALUES(?,?,'expense','out',?,?,?,NULL,1,?,?,?)`,
-			owned, ex.PersonID, ex.AmountFen, nullableString(ex.Title), ex.OccurredAt, ex.OccurredAt, nowUTC(), e.ID)
-		if err != nil {
-			return err
-		}
-	} else {
-		// kind 钉死为 expense：指针只认领事件表单管理的那笔开销，
-		// 若它在金钱页被改成借还/礼金，保存事件应把它掰回开销而不是继续认领一笔异类账
-		_, err := tx.ExecContext(ctx, "UPDATE transactions SET person_id=?,kind='expense',direction='out',amount_fen=?,title=?,occurred_at=?,settled=1,settled_at=COALESCE(settled_at,?) WHERE id=?",
-			ex.PersonID, ex.AmountFen, nullableString(ex.Title), ex.OccurredAt, ex.OccurredAt, owned)
-		if err != nil {
-			return err
-		}
+	// 只保留仍挂在本事件、未进回收站的 expense/out；被删或改挂的指针丢掉
+	out := make([]string, 0, len(ids))
+	if len(ids) == 0 && legacy.Valid && legacy.String != "" {
+		ids = []string{legacy.String}
 	}
-	if _, err := tx.ExecContext(ctx, "UPDATE events SET expense_transaction_id=? WHERE id=?", owned, e.ID); err != nil {
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		var evID, kind, dir string
+		err := q.QueryRowContext(ctx, "SELECT event_id,kind,direction FROM live_transactions WHERE id=?", id).Scan(&evID, &kind, &dir)
+		if err != nil || evID != eventID || kind != "expense" || dir != "out" {
+			continue
+		}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+// saveFormExpenseIDs 把认领清单写回 events，并让单笔指针指向第一笔（兼容列）。
+func saveFormExpenseIDs(ctx context.Context, tx *sql.Tx, eventID string, ids []string) error {
+	if ids == nil {
+		ids = []string{}
+	}
+	b, err := json.Marshal(ids)
+	if err != nil {
 		return err
 	}
-	e.ExpenseTransactionID = owned // 让新建/更新事件的响应也带得上这个 id
+	first := ""
+	if len(ids) > 0 {
+		first = ids[0]
+	}
+	_, err = tx.ExecContext(ctx, "UPDATE events SET form_expense_ids=?, expense_transaction_id=? WHERE id=?",
+		string(b), nullableString(first), eventID)
+	return err
+}
+
+// applyEventExpenses 在事件所在事务里把「表单认领的开销明细」对齐到 items。
+//
+// 只动 form_expense_ids 清单内的账：金钱页手工挂上来的 expense（event_id 同样
+// 指向本事件）不在其列，保存事件既不改写它、也不删它——与旧单笔指针同一口径，
+// 只是从 1 条变成 N 条。
+//
+// items 为 nil/空：清空全部认领开销。
+// 显式带 ID：必须仍属于本场认领清单，否则报错（不能去认领手工账或别的事件）。
+// 整批不带 ID（旧 API 只传 expense_fen）：按与现有认领行的下标配对更新，
+// 多出来的新建、没配上的删除，避免每次保存都多出一条。
+//
+// 这一步不能挪到 API 层事后补写：事件提交成功、开销写入失败会留下金额与账本
+// 对不上的事件。
+func applyEventExpenses(ctx context.Context, tx *sql.Tx, e *Event, items []*EventExpense) error {
+	current, err := loadFormExpenseIDs(ctx, tx, e.ID)
+	if err != nil {
+		return err
+	}
+	// 过滤非法行（金额≤0 / 无归属）由调用方拦；这里再兜一次，避免脏数据入库
+	clean := make([]*EventExpense, 0, len(items))
+	for _, it := range items {
+		if it == nil || it.AmountFen <= 0 || it.PersonID == "" {
+			continue
+		}
+		clean = append(clean, it)
+	}
+
+	hasID := false
+	for _, it := range clean {
+		if it.ID != "" {
+			hasID = true
+			break
+		}
+	}
+	if !hasID {
+		// 旧单笔/无 id 批量：能按下标配对的就复用，避免重复建账
+		for i, it := range clean {
+			if i < len(current) {
+				it.ID = current[i]
+			}
+		}
+	}
+
+	claimed := make(map[string]bool, len(clean))
+	newIDs := make([]string, 0, len(clean))
+	for _, it := range clean {
+		if it.ID != "" {
+			if claimed[it.ID] {
+				return fmt.Errorf("开销明细重复: %s", it.ID)
+			}
+			ok := false
+			for _, cid := range current {
+				if cid == it.ID {
+					ok = true
+					break
+				}
+			}
+			if !ok {
+				return fmt.Errorf("开销明细 id 不属于本场往来的表单开销: %s", it.ID)
+			}
+			// kind 钉死为 expense：清单只管理表单开销，被改成借还/礼金就掰回来
+			if _, err := tx.ExecContext(ctx,
+				"UPDATE transactions SET person_id=?,kind='expense',direction='out',amount_fen=?,title=?,occurred_at=?,settled=1,settled_at=COALESCE(settled_at,?) WHERE id=?",
+				it.PersonID, it.AmountFen, nullableString(it.Title), it.OccurredAt, it.OccurredAt, it.ID); err != nil {
+				return err
+			}
+		} else {
+			id := uuid.NewString()
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO transactions(id,person_id,kind,direction,amount_fen,title,occurred_at,due_date,settled,settled_at,created_at,event_id)
+VALUES(?,?,'expense','out',?,?,?,NULL,1,?,?,?)`,
+				id, it.PersonID, it.AmountFen, nullableString(it.Title), it.OccurredAt, it.OccurredAt, nowUTC(), e.ID); err != nil {
+				return err
+			}
+			it.ID = id
+		}
+		claimed[it.ID] = true
+		newIDs = append(newIDs, it.ID)
+	}
+
+	// 清单里没配上的认领行删掉；手工挂账从不在 current 里，动不到
+	for _, cid := range current {
+		if claimed[cid] {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM transactions WHERE id=?", cid); err != nil {
+			return err
+		}
+	}
+
+	if err := saveFormExpenseIDs(ctx, tx, e.ID, newIDs); err != nil {
+		return err
+	}
+	e.FormExpenses = clean
+	if len(newIDs) > 0 {
+		e.ExpenseTransactionID = newIDs[0]
+	} else {
+		e.ExpenseTransactionID = ""
+	}
 	return nil
+}
+
+// formExpensesOf 读回表单认领的开销明细（含人名），供详情与保存后的响应使用。
+func (s *Store) formExpensesOf(ctx context.Context, eventID string) ([]*EventExpense, error) {
+	ids, err := loadFormExpenseIDs(ctx, s.CurrentDB(), eventID)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	ph := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	args := make([]any, 0, len(ids)+1)
+	args = append(args, eventID)
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	rows, err := s.CurrentDB().QueryContext(ctx,
+		`SELECT t.id,t.person_id,t.amount_fen,COALESCE(t.title,''),COALESCE(t.occurred_at,''),COALESCE(p.name,'')
+FROM live_transactions t LEFT JOIN live_people p ON p.id=t.person_id
+WHERE t.event_id=? AND t.id IN (`+ph+`) ORDER BY t.created_at, t.id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	byID := map[string]*EventExpense{}
+	for rows.Next() {
+		ex := &EventExpense{}
+		if err := rows.Scan(&ex.ID, &ex.PersonID, &ex.AmountFen, &ex.Title, &ex.OccurredAt, &ex.PersonName); err != nil {
+			return nil, err
+		}
+		byID[ex.ID] = ex
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]*EventExpense, 0, len(ids))
+	for _, id := range ids {
+		if ex := byID[id]; ex != nil {
+			out = append(out, ex)
+		}
+	}
+	return out, nil
 }
 
 // applyEventGift 在同一事务里对齐事件自带的那笔礼金（N2）。
@@ -211,10 +352,10 @@ VALUES(?,?,'gift',?,?,?,?,NULL,1,?,?,?)`,
 	return err
 }
 
-// EventCreate 写入事件、参与人与它自带的那笔开销和礼金。
-// expense 为 nil 表示「这个事件没有开销」，只会清掉事件认领的那笔，
+// EventCreate 写入事件、参与人与它自带的开销明细和礼金。
+// expenses 为 nil/空 表示「这个事件没有表单开销」；
 // 用户手工挂在事件上的交易不受影响。
-func (s *Store) EventCreate(ctx context.Context, e *Event, participantIDs []string, expense *EventExpense) error {
+func (s *Store) EventCreate(ctx context.Context, e *Event, participantIDs []string, expenses []*EventExpense) error {
 	if e.ID == "" {
 		e.ID = uuid.NewString()
 	}
@@ -222,6 +363,13 @@ func (s *Store) EventCreate(ctx context.Context, e *Event, participantIDs []stri
 	e.UpdatedAt = e.CreatedAt
 	e.GiftTransactionID = ""    // 新建没有可认领的账，客户端传什么都不认
 	e.ExpenseTransactionID = "" // 同上
+	e.FormExpenses = nil
+	// 新建没有可认领的旧行：客户端误传的 id 一律丢掉，全部走新建
+	for _, it := range expenses {
+		if it != nil {
+			it.ID = ""
+		}
+	}
 	tx, err := s.CurrentDB().BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -230,7 +378,7 @@ func (s *Store) EventCreate(ctx context.Context, e *Event, participantIDs []stri
 	if err := ensureLiveParticipants(ctx, tx, participantIDs); err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO events(id,title,type_id,event_date,location,locations,has_gift,gift,summary,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+	_, err = tx.ExecContext(ctx, "INSERT INTO events(id,title,type_id,event_date,location,locations,has_gift,gift,summary,form_expense_ids,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,'[]',?,?)",
 		e.ID, e.Title, e.TypeID, e.EventDate, e.Location, encodeLocations(e.Locations), e.HasGift, e.Gift, e.Summary, e.CreatedAt, e.UpdatedAt)
 	if err != nil {
 		return err
@@ -240,13 +388,19 @@ func (s *Store) EventCreate(ctx context.Context, e *Event, participantIDs []stri
 			return err
 		}
 	}
-	if err := applyEventExpense(ctx, tx, e, expense); err != nil {
+	if err := applyEventExpenses(ctx, tx, e, expenses); err != nil {
 		return err
 	}
 	if err := applyEventGift(ctx, tx, e); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if list, err := s.formExpensesOf(ctx, e.ID); err == nil {
+		e.FormExpenses = list
+	}
+	return nil
 }
 
 // ensureLiveParticipants 保证参与人都在册（回收站外）。
@@ -277,9 +431,10 @@ func ensureLiveParticipants(ctx context.Context, q interface {
 	return nil
 }
 
-// EventUpdate 语义同 EventCreate：事件字段、参与人、开销与礼金在一次事务里落定，
+// EventUpdate 语义同 EventCreate：事件字段、参与人、开销明细与礼金在一次事务里落定，
 // 任何一步失败都整体回滚，不会出现「事件改了、账没改」。
-func (s *Store) EventUpdate(ctx context.Context, e *Event, participantIDs []string, expense *EventExpense) error {
+// expenses 传 nil 表示清空表单开销；要保留原值请由调用方先读出再回传。
+func (s *Store) EventUpdate(ctx context.Context, e *Event, participantIDs []string, expenses []*EventExpense) error {
 	e.UpdatedAt = nowUTC()
 	tx, err := s.CurrentDB().BeginTx(ctx, nil)
 	if err != nil {
@@ -299,15 +454,9 @@ func (s *Store) EventUpdate(ctx context.Context, e *Event, participantIDs []stri
 			return err
 		}
 	}
-	// 开销指针同样由服务端说了算：表单回不回传、传了什么，都不能让它去认领
-	// 别的事件的账，也不能因为漏传就把用户手工挂的开销删掉。只认回收站外的那一条。
-	var storedExpense string
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT t.id FROM live_transactions t
-WHERE t.id=(SELECT expense_transaction_id FROM events WHERE id=?)),'')`, e.ID).Scan(&storedExpense); err != nil {
-		return err
-	}
-	e.ExpenseTransactionID = storedExpense
-	if err := applyEventExpense(ctx, tx, e, expense); err != nil {
+	// 开销清单由服务端说了算：表单回不回传、传了什么，都不能让它去认领
+	// 别的事件的账或金钱页手工挂账，也不能因为漏传就把用户手工挂的开销删掉。
+	if err := applyEventExpenses(ctx, tx, e, expenses); err != nil {
 		return err
 	}
 	// 礼金指针由服务端说了算：表单回不回传、传了什么，都不能让它去认领别的事件的账，
@@ -323,7 +472,13 @@ WHERE t.id=(SELECT gift_transaction_id FROM events WHERE id=?)),'')`, e.ID).Scan
 	if err := applyEventGift(ctx, tx, e); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if list, err := s.formExpensesOf(ctx, e.ID); err == nil {
+		e.FormExpenses = list
+	}
+	return nil
 }
 
 func (s *Store) EventDelete(ctx context.Context, id string) error {
@@ -1966,6 +2121,12 @@ FROM live_events e LEFT JOIN event_types et ON e.type_id=et.id WHERE e.id=?`, id
 	if bills, err := s.EventBills(ctx, e.ID); err == nil {
 		e.Bills = bills
 		e.BillCount = len(bills)
+	}
+	if list, err := s.formExpensesOf(ctx, e.ID); err == nil {
+		e.FormExpenses = list
+		if len(list) > 0 {
+			e.ExpenseTransactionID = list[0].ID
+		}
 	}
 	return e, nil
 }
