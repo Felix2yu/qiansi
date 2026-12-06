@@ -238,9 +238,7 @@
   // 不让用户以为「没选就是没归属」。
   const firstParticipantName = $derived(pickedPeople[0]?.name || '');
   // 有金额的明细行（空行提交时跳过）
-  const filledExpenseRows = $derived(
-    expenseRows.filter((r) => toFen(r.amount_yuan) > 0)
-  );
+  const filledExpenseRows = $derived(expenseRows.filter((r) => toFen(r.amount_yuan) > 0));
   // 已选的人不再出现在候选里，点一下就是加人，不用去列表里找已选的那个
   const unmatched = $derived(candidates.filter((p) => !form.participant_ids.includes(p.id)));
 
