@@ -1,14 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { navigate } from '../lib/router';
-  import {
-    API,
-    gradeLabel,
-    type BackupItem,
-    type BackupStatus,
-    type RhythmTier,
-    type HuozhiStatus
-  } from '../lib/api';
+  import { API, type BackupItem, type BackupStatus, type HuozhiStatus } from '../lib/api';
   import TermList from '../lib/TermList.svelte';
   import PageHeader from '../lib/ui/PageHeader.svelte';
   import TimePicker from '../lib/ui/TimePicker.svelte';
@@ -130,74 +122,6 @@
   let autoSaving = $state(false);
   let autoRunning = $state(false);
 
-  // 联系节奏（六档天数）：和自动备份的 schedule 一样，是这台机器上的偏好，
-  // 后端存成 settings 里的一个 JSON 键，GET 永远回齐六档。
-  let rhythm = $state<RhythmTier[]>([]);
-  let rhythmSaving = $state(false);
-  const RHYTHM_MAX = 3650;
-
-  // 总开关就是 settings 里的一个键（后端 ContactUpcoming 认它），所以不另开端点。
-  // 只有显式写过关闭值才算关：没配过的老库默认是开着。
-  let rhythmOn = $state(true);
-  let rhythmToggling = $state(false);
-
-  async function toggleRhythm(on: boolean) {
-    rhythmToggling = true;
-    try {
-      await API.post('/api/v1/settings/bulk', { contact_rhythm_enabled: on ? '1' : '0' });
-    } catch (err) {
-      // 写失败就把勾退回原样：屏幕上的开关必须和后端一致，不能看着关了其实还在催
-      rhythmOn = !on;
-      rhythmToggling = false;
-      toast.fail(on ? '开启联系节奏失败' : '关闭联系节奏失败', err);
-      return;
-    }
-    rhythmToggling = false;
-    settings = { ...settings, contact_rhythm_enabled: on ? '1' : '0' };
-    toast.ok(on ? '已开启联系节奏提醒' : '已关闭：不再派生待办，也不进每日推送');
-  }
-
-  async function loadRhythm() {
-    const r = await API.get<RhythmTier[]>('/api/v1/contact-rhythm').catch((err) => {
-      toast.fail('读取联系节奏失败', err);
-      return null;
-    });
-    if (r) rhythm = r;
-  }
-
-  // 存完用服务端的回读覆盖本地：它才是归一化后的那份，六个数字要对得上
-  async function saveRhythm() {
-    rhythmSaving = true;
-    try {
-      rhythm = await API.put<RhythmTier[]>('/api/v1/contact-rhythm', rhythm);
-      toast.ok('已保存联系节奏');
-    } catch (err) {
-      toast.fail('保存联系节奏失败', err);
-    } finally {
-      rhythmSaving = false;
-    }
-  }
-
-  async function resetRhythm() {
-    if (
-      !(await ask({
-        title: '恢复默认联系节奏？',
-        detail: '六档天数会退回 7 / 7 / 30 / 30 / 90 / 90 天。',
-        confirmLabel: '恢复默认'
-      }))
-    )
-      return;
-    rhythmSaving = true;
-    try {
-      rhythm = await API.delete<RhythmTier[]>('/api/v1/contact-rhythm');
-      toast.ok('已恢复默认节奏');
-    } catch (err) {
-      toast.fail('恢复默认节奏失败', err);
-    } finally {
-      rhythmSaving = false;
-    }
-  }
-
   async function load() {
     // 读失败就把屏幕上已有的值留着：填成空再点保存会覆盖掉服务端的真配置
     const s = await API.get<Record<string, string>>('/api/v1/settings').catch((err) => {
@@ -215,9 +139,6 @@
       // 哨兵值 = 服务端已有密钥但不回显；表单留空，保存时不动它
       hzKeySaved = s['huozhi_api_key'] === '__masked__';
       hzKey = '';
-      rhythmOn = !['0', 'false', 'off', 'no'].includes(
-        (s['contact_rhythm_enabled'] || '').trim().toLowerCase()
-      );
       trashDays = s['trash_retention_days'] || '0';
     }
     const b = await API.get<BackupItem[]>('/api/v1/backup/list').catch((err) => {
@@ -225,7 +146,7 @@
       return null;
     });
     if (b) backups = b;
-    await Promise.all([loadAuto(), loadRhythm()]);
+    await loadAuto();
     void checkHuozhi();
   }
 
@@ -806,66 +727,6 @@
       <h2 class="q-section-title">
         <Bell size={15} /> 联系与提醒
       </h2>
-      <div class="mb-2.5 flex items-center justify-between gap-3">
-        <h3 class="q-label !mb-0">联系节奏</h3>
-        <label class="flex shrink-0 cursor-pointer items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            bind:checked={rhythmOn}
-            disabled={rhythmToggling}
-            onchange={() => toggleRhythm(rhythmOn)}
-            aria-label="按联系节奏派生待办与推送"
-          />
-          {rhythmOn ? '按节奏提醒' : '已关闭提醒'}
-        </label>
-      </div>
-      <p class="q-hint mb-4">
-        按亲密度设定「多久该联系一次」。距最近一次往来、对话或「联系过了」打卡超过这个天数，就自动派生一条待办并随每日推送发出；
-        勾掉待办就等于打过招呼，下一次到期日自动推后。
-      </p>
-      {#if rhythm.length > 0}
-        {@const off = !rhythmOn}
-        <!-- 五颗心那档实测要 173px：手机一列、中屏两列，三列要到 lg 才放得下，
-           否则「天」会压到下一档的亲密度上 -->
-        <div
-          class="grid max-w-60 grid-cols-1 gap-x-6 gap-y-2 transition-opacity sm:max-w-2xl sm:grid-cols-2 lg:grid-cols-3"
-          style="opacity: {off ? 0.45 : 1};"
-        >
-          {#each rhythm as t (t.grade)}
-            <label class="flex items-center justify-between gap-2 text-sm">
-              <span class="shrink-0" style="color: var(--q-muted);">{gradeLabel(t.grade)}</span>
-              <span class="flex items-center gap-1.5">
-                <input
-                  type="number"
-                  min={1}
-                  max={RHYTHM_MAX}
-                  bind:value={t.days}
-                  disabled={off}
-                  aria-label={`${gradeLabel(t.grade)}的联系天数`}
-                  class="q-input w-20 !py-1 text-right"
-                />
-                <span class="text-xs" style="color: var(--q-muted);">天</span>
-              </span>
-            </label>
-          {/each}
-        </div>
-        <div class="mt-4 flex items-center gap-2">
-          <button class="q-btn q-btn--primary" disabled={rhythmSaving || off} onclick={saveRhythm}>
-            {rhythmSaving ? '保存中…' : '保存'}
-          </button>
-          <button class="q-btn q-btn--ghost" disabled={rhythmSaving || off} onclick={resetRhythm}>
-            恢复默认
-          </button>
-          <button class="q-btn q-btn--subtle q-btn--sm ml-auto" onclick={() => navigate('/drift')}>
-            看渐远名单
-          </button>
-        </div>
-        {#if off}
-          <p class="q-hint mt-3">
-            关闭只是不再派生待办、不再进每日推送：天数原样留着，重新开启就按这份节奏继续催。渐远名单和「联系过了」打卡不受影响。
-          </p>
-        {/if}
-      {/if}
       <div class="q-divider"></div>
       <h3 class="q-label">多渠道通知（apprise URL）</h3>
       {#if appriseSaved}

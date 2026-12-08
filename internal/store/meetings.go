@@ -71,7 +71,7 @@ type MeetingOverviewRow struct {
 }
 
 // MeetingOverview 列出所有见过面的联系人，最久没见的排最前。
-// 归档的人不出现（与渐远名单同口径）；本人由前端按 self_person_id 过滤，
+// 归档的人不出现；本人由前端按 self_person_id 过滤，
 // 后端不读设置，保持这个查询只碰往来数据。
 func (s *Store) MeetingOverview(ctx context.Context) ([]*MeetingOverviewRow, error) {
 	qry := `WITH ` + meetingStatsCTE() + `

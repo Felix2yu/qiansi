@@ -387,23 +387,6 @@ export type SearchResult = {
   date?: string;
   path: string;
 };
-/** 联系节奏：一个亲密度等级对应「多久该联系一次」（天） */
-export type RhythmTier = { grade: number; days: number };
-/** 渐远名单上的一行 */
-export type DriftPerson = {
-  person_id: string;
-  name: string;
-  grade: number;
-  last_contact?: string;
-  anchor: string;
-  anchor_from: 'contact' | 'created' | string;
-  days: number;
-  due_at: string;
-  days_since: number;
-  overdue_days: number;
-  overdue: boolean;
-};
-
 // ===== 枚举本地化：后端存英文，界面统一显示中文 =====
 export const KIND_LABEL: Record<string, string> = {
   loan: '借还',
@@ -423,8 +406,7 @@ export const REF_TYPE_LABEL: Record<string, string> = {
   birthday: '生日',
   memo: '对话',
   transaction: '金钱',
-  promise: '承诺',
-  contact: '该联系'
+  promise: '承诺'
 };
 export const TIMELINE_LABEL: Record<string, string> = {
   event: '往来',

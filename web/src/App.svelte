@@ -32,7 +32,6 @@
     Eye,
     EyeOff,
     Trash2,
-    HeartPulse,
     Cake,
     Handshake
   } from '@lucide/svelte';
@@ -55,7 +54,6 @@
     Money: () => import('./pages/Money.svelte'),
     Anniversaries: () => import('./pages/Anniversaries.svelte'),
     Reminders: () => import('./pages/Reminders.svelte'),
-    Drift: () => import('./pages/Drift.svelte'),
     Meetings: () => import('./pages/Meetings.svelte'),
     Graph: () => import('./pages/Graph.svelte'),
     Analytics: () => import('./pages/Analytics.svelte'),
@@ -80,7 +78,6 @@
       items: [
         { label: '纪念日', path: '/anniversaries', icon: Cake },
         { label: '待办', path: '/reminders', icon: Bell },
-        { label: '渐远名单', path: '/drift', icon: HeartPulse },
         { label: '见面总览', path: '/meetings', icon: Handshake }
       ]
     },
@@ -207,7 +204,6 @@
       '/analytics': 'Analytics',
       '/trash': 'Trash',
       '/settings': 'Settings',
-      '/drift': 'Drift',
       '/meetings': 'Meetings'
     };
     const hit = map[p];

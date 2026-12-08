@@ -15,7 +15,7 @@
 | 约束 | 原因 |
 |---|---|
 | **修改/删除必须先 dry-run** | 这两类工具默认 `dry_run=true`，第一次调用只读目标、算差异、返回预览，不写库；用户确认后模型再以 `dry_run=false` 调用一次才执行。 |
-| **新增不需要 dry-run** | `create_*` / `add_*` / 幂等打卡直接写入。多记一条比多走一轮确认更划算。 |
+| **新增不需要 dry-run** | `create_*` / `add_*` 直接写入。多记一条比多走一轮确认更划算。 |
 | **删除只做软删除** | 调用 `*Delete`（移入回收站），绝不调用 `*Purge`。彻底删除只留给网页端，且必须由人操作。 |
 | **写能力可关闭** | `QIANSI_MCP_WRITE=0` 后所有写工具（含修改/删除）从 `tools/list` 消失，退回纯只读。默认开启（端点已强制令牌）。 |
 | **必须配置 `QIANSI_TOKEN`** | 未配置时 `/mcp` 直接 503（fail closed）。MCP 客户端没有浏览器同源保护，默认开放等于把整库读写权限交给同网络的任意进程。 |
@@ -51,9 +51,8 @@
 | `qiansi_list_memos` | 对话与承诺 |
 | `qiansi_list_reminders` | 自定义提醒 |
 | `qiansi_dashboard` | 总览统计 |
-| `qiansi_drift_list` | 渐远名单（谁该联系了） |
 | `qiansi_meetings` | 见面总览 |
-| `qiansi_taxonomy` | 圈子、标签、事件类型、关系类型、联系节奏 |
+| `qiansi_taxonomy` | 圈子、标签、事件类型、关系类型 |
 | `qiansi_global_timeline` | 全局时间线 |
 
 ### 新增（直接写入）
@@ -61,7 +60,6 @@
 | 工具 | 用途 | 幂等 |
 |---|---|---|
 | `qiansi_add_memo` | 新增一条对话或承诺 | 否 |
-| `qiansi_checkin_contact` | 记一次「已联系过」，把联系节奏往后推 | 是（同一天） |
 | `qiansi_create_reminder` | 新增自定义提醒 | 否 |
 | `qiansi_create_person` | 新增联系人，默认查重 | 否 |
 | `qiansi_create_transaction` | 新增礼金/借还/开销/其它账目 | 否 |

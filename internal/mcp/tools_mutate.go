@@ -15,7 +15,7 @@ import (
 //
 // 这两类工具默认 dry_run=true：第一次调用只读取目标、计算差异并返回预览，
 // 不写任何数据；模型把预览交给用户确认后，再以 dry_run=false 调用一次才落库。
-// 普通新增（qiansi_create_* / qiansi_add_memo / checkin）不走这套流程。
+// 普通新增（qiansi_create_* / qiansi_add_memo）不走这套流程。
 //
 // 之所以放在工具参数里而不是服务端会话里：MCP 端点是无状态的，客户端重启、
 // 多副本部署都不该让「确认」丢失或串到别人的请求上。
@@ -74,11 +74,11 @@ func mutateTools() []toolDef {
 				"summary":         stringProp("摘要"),
 				"participant_ids": stringArrayProp("参与人 id 列表（整体替换）"),
 				"expenses": arrayProp("开销明细列表（整体替换；不传保留，null/[] 清除）。每项可带 id 更新已有行", map[string]any{
-					"id":           stringProp("已有表单开销的 id，更新该行；省略则新建"),
-					"person_id":    stringProp("开销归属人"),
-					"amount_fen":   intProp("金额（分），必须大于 0", 1, 0),
-					"title":        stringProp("摘要"),
-					"occurred_at":  stringProp("发生日期 YYYY-MM-DD"),
+					"id":          stringProp("已有表单开销的 id，更新该行；省略则新建"),
+					"person_id":   stringProp("开销归属人"),
+					"amount_fen":  intProp("金额（分），必须大于 0", 1, 0),
+					"title":       stringProp("摘要"),
+					"occurred_at": stringProp("发生日期 YYYY-MM-DD"),
 				}),
 				"expense": objectProp("单笔开销（兼容旧参数）；不传保留，null 清除", map[string]any{
 					"person_id":   stringProp("开销归属人"),

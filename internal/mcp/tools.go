@@ -162,17 +162,6 @@ func (s *Server) registerTools(allowWrite bool) {
 			run:         toolDashboard,
 		},
 		{
-			name: "qiansi_drift_list",
-			description: "「渐远名单」：按每个人的联系节奏算出谁该联系了，逾期最久的排前面。" +
-				"适合回答「我最近该联系谁」。",
-			schema: objectSchema(map[string]any{
-				"only_overdue": boolProp("只看已逾期的，默认 false"),
-				"limit":        intProp("最多返回几条，默认 50，上限 200", 1, 200),
-				"offset":       intProp("偏移量，默认 0", 0, 0),
-			}),
-			run: toolDriftList,
-		},
-		{
 			name:        "qiansi_meetings",
 			description: "见面总览：所有见过面的联系人，最久没见的排前面，附见面次数与平均间隔天数。",
 			schema:      objectSchema(map[string]any{}),
@@ -180,7 +169,7 @@ func (s *Server) registerTools(allowWrite bool) {
 		},
 		{
 			name: "qiansi_taxonomy",
-			description: "取全部字典与配置：圈子、标签、事件类型、关系类型、联系节奏表。" +
+			description: "取全部字典与配置：圈子、标签、事件类型、关系类型。" +
 				"在按 category_id / tag_id / type_id 筛选前先调它拿 id。",
 			schema: objectSchema(map[string]any{}),
 			run:    toolTaxonomy,
@@ -382,20 +371,6 @@ func toolDashboard(ctx context.Context, st *store.Store, _ map[string]any) (any,
 	return stats, nil
 }
 
-func toolDriftList(ctx context.Context, st *store.Store, args map[string]any) (any, error) {
-	limit := limitArg(args, "limit", 50, 200)
-	offset := offsetArg(args)
-	list, err := st.DriftList(ctx, store.DriftFilter{
-		OnlyOverdue: asBool(args, "only_overdue"),
-		Limit:       limit,
-		Offset:      offset,
-	})
-	if err != nil {
-		return nil, storeErr(err)
-	}
-	return map[string]any{"people": list, "count": len(list), "limit": limit, "offset": offset}, nil
-}
-
 func toolMeetings(ctx context.Context, st *store.Store, _ map[string]any) (any, error) {
 	list, err := st.MeetingOverview(ctx)
 	if err != nil {
@@ -421,16 +396,11 @@ func toolTaxonomy(ctx context.Context, st *store.Store, _ map[string]any) (any, 
 	if err != nil {
 		return nil, storeErr(err)
 	}
-	rhythm, err := st.ContactRhythm(ctx)
-	if err != nil {
-		return nil, storeErr(err)
-	}
 	return map[string]any{
 		"categories":         categories,
 		"tags":               tags,
 		"event_types":        eventTypes,
 		"relationship_types": relTypes,
-		"contact_rhythm":     rhythm,
 	}, nil
 }
 
@@ -464,17 +434,6 @@ func writeTools() []toolDef {
 			}, "content"),
 			write: true,
 			run:   toolAddMemo,
-		},
-		{
-			name: "qiansi_checkin_contact",
-			description: "记一次「已联系过」，把该联系人的联系节奏往后推。同一天重复调用是幂等的。" +
-				"不会新增往来或账目；需要记录具体聊了什么请用 qiansi_add_memo。",
-			schema: objectSchema(map[string]any{
-				"person_id": stringProp("联系人 id"),
-			}, "person_id"),
-			write:      true,
-			idempotent: true,
-			run:        toolCheckinContact,
 		},
 		{
 			name: "qiansi_create_reminder",
@@ -608,17 +567,6 @@ func toolAddMemo(ctx context.Context, st *store.Store, args map[string]any) (any
 		return nil, storeErr(err)
 	}
 	return m, nil
-}
-
-func toolCheckinContact(ctx context.Context, st *store.Store, args map[string]any) (any, error) {
-	id := asString(args, "person_id")
-	if err := ensurePerson(ctx, st, id); err != nil {
-		return nil, err
-	}
-	if err := st.ContactCheckin(ctx, id); err != nil {
-		return nil, storeErr(err)
-	}
-	return map[string]any{"ok": true, "person_id": id, "day": nowDay()}, nil
 }
 
 func toolCreateReminder(ctx context.Context, st *store.Store, args map[string]any) (any, error) {

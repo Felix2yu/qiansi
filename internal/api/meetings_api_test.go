@@ -61,3 +61,8 @@ func TestAPIEventTypeIsMeeting(t *testing.T) {
 		}
 	}
 }
+
+func apiArrayStr(t *testing.T, s *testServer, method, path string) string {
+	t.Helper()
+	return apiWantStatus(t, method, path, s.do(method, path, nil), http.StatusOK)
+}

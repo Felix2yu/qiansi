@@ -32,7 +32,7 @@
 `/mcp` 是给 AI 客户端用的 MCP 端点，实现位于 `internal/mcp/`。
 改动前先读 [`.github/MCP.md`](.github/MCP.md)，其中固定了这些约束：
 
-- 读工具任意用；新增（`create_*` / `add_*` / 幂等打卡）直接写入；修改/删除默认 `dry_run=true` 只返回预览，显式 `dry_run=false` 才执行；
+- 读工具任意用；新增（`create_*` / `add_*`）直接写入；修改/删除默认 `dry_run=true` 只返回预览，显式 `dry_run=false` 才执行；
 - 删除只做软删除（`*Delete`），不提供 `*Purge` 与批量操作；
 - 未配置 `QIANSI_TOKEN` 时端点返回 503，不允许默认开放；`QIANSI_MCP_WRITE=0` 可退回纯只读；
 - 无状态（无 SSE、无 session），工具只能调用 `internal/store`，禁止在 `internal/mcp` 写 SQL；

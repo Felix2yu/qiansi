@@ -244,9 +244,9 @@ func TestSuggestAllRules(t *testing.T) {
 
 	list := ts.suggest(context.Background())
 
-	// 规则 1「久未联系」已由联系节奏引擎接管（N5），建议里不该再有这一类
+	// 规则 1「久未联系」已整体下线，建议里不该再有这一类
 	if _, ok := hasSuggestion(list, "久未联系", "打个招呼"); ok {
-		t.Error("久未联系 建议应已下线，改由 /api/v1/contacts/drift 与派生待办承接")
+		t.Error("久未联系 建议应已下线")
 	}
 	if countType(list, "久未联系") != 0 {
 		t.Errorf("久未联系 count = %d, want 0", countType(list, "久未联系"))

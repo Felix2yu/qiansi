@@ -18,10 +18,6 @@ func (a *API) suggest(ctx context.Context) []Suggestion {
 	out := []Suggestion{}
 	st := a.Store.CurrentDB()
 
-	// 「久未联系」这一类已经由联系节奏引擎接管：它过去拿 people.updated_at
-	// 当「最近一次接触」，改一次备注就把人从名单里摘出去，而且阈值写死 14 天。
-	// 现在逾期的人直接派生成待办（见 store.ContactUpcoming），今日页的待办区就是它。
-
 	// 1. Upcoming anniversaries within 7 days
 	//
 	// 必须走 NextOccurrence 计算「下一次发生」：直接比较 date(a.date) 只在

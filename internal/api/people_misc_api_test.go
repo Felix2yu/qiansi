@@ -1375,7 +1375,7 @@ func TestAPIDashboardSuggestions(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	// 一个很久没动过的联系人：旧的「久未联系」建议已下线（N5 交给联系节奏），留着确认它不再出现
+	// 一个很久没动过的联系人：旧的「久未联系」建议已下线，留着确认它不再出现
 	stale := apiCreatePersonMap(t, s, map[string]any{"name": "久未联系者"})["id"].(string)
 	if _, err := s.Store.CurrentDB().ExecContext(ctx, "UPDATE people SET updated_at=? WHERE id=?", apiDate(-30)+"T10:00:00+08:00", stale); err != nil {
 		t.Fatalf("age person: %v", err)

@@ -186,8 +186,8 @@ func TestToolsList(t *testing.T) {
 	if err := json.Unmarshal(decodeResp(t, rec).Result, &result); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if len(result.Tools) < 30 {
-		t.Fatalf("tools = %d, want >= 30", len(result.Tools))
+	if len(result.Tools) < 28 {
+		t.Fatalf("tools = %d, want >= 28", len(result.Tools))
 	}
 	readOnly := map[string]bool{}
 	destructive := map[string]bool{}
@@ -201,13 +201,13 @@ func TestToolsList(t *testing.T) {
 			t.Errorf("tool %s schema type = %v", tool.Name, tool.InputSchema["type"])
 		}
 	}
-	for _, want := range []string{"qiansi_search", "qiansi_list_people", "qiansi_get_person", "qiansi_drift_list"} {
+	for _, want := range []string{"qiansi_search", "qiansi_list_people", "qiansi_get_person"} {
 		if v, ok := readOnly[want]; !ok || !v {
 			t.Errorf("missing or non-read-only tool %s", want)
 		}
 	}
 	for _, want := range []string{
-		"qiansi_add_memo", "qiansi_checkin_contact", "qiansi_create_reminder",
+		"qiansi_add_memo", "qiansi_create_reminder",
 		"qiansi_create_person", "qiansi_create_transaction", "qiansi_create_event",
 		"qiansi_update_person", "qiansi_update_event", "qiansi_update_transaction",
 		"qiansi_update_memo", "qiansi_update_reminder",
@@ -245,7 +245,7 @@ func TestReadOnlyModeHidesWriteTools(t *testing.T) {
 		if strings.HasPrefix(tool.Name, "qiansi_create_") ||
 			strings.HasPrefix(tool.Name, "qiansi_update_") ||
 			strings.HasPrefix(tool.Name, "qiansi_delete_") ||
-			tool.Name == "qiansi_add_memo" || tool.Name == "qiansi_checkin_contact" {
+			tool.Name == "qiansi_add_memo" {
 			t.Fatalf("read-only mode exposed write tool %s", tool.Name)
 		}
 	}
@@ -341,14 +341,6 @@ func TestWriteTools(t *testing.T) {
 	}
 	if len(memos) != 1 || !memos[0].IsPromise || memos[0].DueDate != "2026-12-10" {
 		t.Fatalf("memos = %+v", memos)
-	}
-
-	// 打卡两次都应成功（同一天幂等）。
-	for i := 0; i < 2; i++ {
-		out = callTool(t, h, "qiansi_checkin_contact", map[string]any{"person_id": pid})
-		if out.IsError {
-			t.Fatalf("checkin #%d: %s", i+1, out.Content[0].Text)
-		}
 	}
 
 	// 记一笔借出。

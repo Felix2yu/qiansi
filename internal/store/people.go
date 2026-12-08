@@ -571,8 +571,8 @@ func (s *Store) PersonMerge(ctx context.Context, sourceID, targetID string) erro
 		{"INSERT OR IGNORE INTO event_participants(event_id,person_id) SELECT event_id,? FROM event_participants WHERE person_id=?", []any{targetID, sourceID}},
 		{"UPDATE memos SET person_id=? WHERE person_id=?", []any{targetID, sourceID}},
 		{"UPDATE transactions SET person_id=? WHERE person_id=?", []any{targetID, sourceID}},
-		// 联系打卡与亲密度快照并过去（都按 (person, day) 幂等）：
-		// 打卡是节奏的锚点，丢了会让合并后的人「上次联系」凭空回退、立刻被派生待办
+		// 历史联系打卡与亲密度快照并过去（都按 (person, day) 幂等）：
+		// 打卡表已无功能消费，但备份和合并仍保留用户历史数据
 		{"INSERT OR IGNORE INTO contact_checkins(person_id,day,created_at) SELECT ?,day,created_at FROM contact_checkins WHERE person_id=?", []any{targetID, sourceID}},
 		{"INSERT OR IGNORE INTO intimacy_snapshots(person_id,day,score) SELECT ?,day,score FROM intimacy_snapshots WHERE person_id=?", []any{targetID, sourceID}},
 		// 生日纪念日跟着 source 的 birthday 走，而 birthday 不参与合并，先删掉避免与 target 的重复提醒
