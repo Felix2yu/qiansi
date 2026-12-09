@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { API, MEMO_STATUS_LABEL, todayLocal, type Memo } from '../lib/api';
+  import { route, replace } from '../lib/router';
   import { Plus, MessageCircle } from '@lucide/svelte';
   import Modal from '../lib/ui/Modal.svelte';
   import PageHeader from '../lib/ui/PageHeader.svelte';
@@ -20,6 +21,16 @@
   let showForm = $state(false);
   let editId = $state('');
   let form = $state(emptyForm());
+  // 表单未保存改动标记：外层弹窗据此在关闭前确认
+  let formDirty = $state(false);
+  let formBaseline = $state('');
+  function markFormClean() {
+    formBaseline = untrack(() => JSON.stringify(form));
+    formDirty = false;
+  }
+  $effect(() => {
+    if (formBaseline) formDirty = JSON.stringify(form) !== formBaseline;
+  });
   // 编辑时把列表里带的名字交给选人控件显示，省一次回查
   let pickedName = $state('');
 
@@ -38,6 +49,8 @@
   const PAGE = 50;
   let page = $state(0);
   let hasMore = $state(false);
+  // 首屏是否读完：?focus 深链要等列表到位再定位
+  let loaded = $state(false);
 
   // 每趟请求编号，只认最新一次（与往来页同款防竞态）
   let reqId = 0;
@@ -66,6 +79,7 @@
     loadError = '';
     hasMore = batch.length === PAGE;
     list = reset ? batch : [...list, ...batch];
+    loaded = true;
   }
   async function loadMore() {
     const prev = page;
@@ -79,10 +93,35 @@
     load(true);
   });
 
+  // 全局搜索点进某条对话：直接打开编辑框。首屏没读到（记录较旧）时补拉一次
+  $effect(() => {
+    const focusId = $route.query.focus;
+    if (!focusId || !loaded) return;
+    replace('/memos');
+    void openFocus(focusId);
+  });
+
+  async function openFocus(focusId: string) {
+    let hit = list.find((m) => m.id === focusId);
+    if (!hit) {
+      try {
+        const more = (await API.get(
+          `/api/v1/memos?promises_only=0&limit=500&offset=0`
+        )) as Memo[];
+        hit = more.find((m) => m.id === focusId);
+      } catch {
+        // 读失败按「找不到」提示，不静默停在这一页
+      }
+    }
+    if (hit) openEdit(hit);
+    else toast.info('这条对话可能已被删除或不在最近记录里');
+  }
+
   function openCreate() {
     editId = '';
     form = emptyForm();
     pickedName = '';
+    markFormClean();
     showForm = true;
   }
 
@@ -98,12 +137,14 @@
       due_date: m.due_date ? m.due_date.slice(0, 10) : '',
       status: m.status || 'open'
     };
+    markFormClean();
     showForm = true;
   }
 
   function closeForm() {
     showForm = false;
     editId = '';
+    formDirty = false;
   }
 
   let saving = $state(false);
@@ -287,7 +328,7 @@
 </div>
 
 {#if showForm}
-  <Modal wide onclose={closeForm} title={editId ? '编辑对话' : '新建对话'}>
+  <Modal wide dirty={formDirty} onclose={closeForm} title={editId ? '编辑对话' : '新建对话'}>
     <div class="q-stack--tight flex flex-col">
       <PersonPicker
         bind:value={form.person_id}

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { API, todayLocal, type Anniversary } from '../lib/api';
+  import { route, replace } from '../lib/router';
   import { loadSelf } from '../lib/self.svelte';
   import PersonPicker from '../lib/PersonPicker.svelte';
   import Modal from '../lib/ui/Modal.svelte';
@@ -19,6 +20,18 @@
   let showForm = $state(false);
   let editId = $state('');
   let form = $state(emptyForm());
+  // 表单未保存改动标记：外层弹窗据此在关闭前确认
+  let formDirty = $state(false);
+  let formBaseline = $state('');
+  function markFormClean() {
+    formBaseline = untrack(() => JSON.stringify(form));
+    formDirty = false;
+  }
+  $effect(() => {
+    if (formBaseline) formDirty = JSON.stringify(form) !== formBaseline;
+  });
+  // 首屏是否读完：?focus 深链要等列表到位再定位
+  let loaded = $state(false);
   // 编辑时把纪念日自带的名字交给选人控件显示，省一次回查
   let pickedName = $state('');
 
@@ -37,6 +50,7 @@
     try {
       list = await API.get<Anniversary[]>('/api/v1/anniversaries');
       loadError = '';
+      loaded = true;
     } catch (err) {
       // 读失败也不能装作「暂无」：空列表和查不到是两件事
       loadError = errText(err);
@@ -48,10 +62,21 @@
     load();
   });
 
+  // 全局搜索点进某个纪念日：直接打开编辑框
+  $effect(() => {
+    const focusId = $route.query.focus;
+    if (!focusId || !loaded) return;
+    replace('/anniversaries');
+    const hit = list.find((a) => a.id === focusId);
+    if (hit) openEdit(hit);
+    else toast.info('这条纪念日可能已被删除');
+  });
+
   function openCreate() {
     editId = '';
     form = emptyForm();
     pickedName = '';
+    markFormClean();
     showForm = true;
   }
 
@@ -66,12 +91,14 @@
       repeat_yearly: !!a.repeat_yearly,
       remind_days: a.remind_days || '7,3,1,0'
     };
+    markFormClean();
     showForm = true;
   }
 
   function closeForm() {
     showForm = false;
     editId = '';
+    formDirty = false;
   }
 
   async function submit() {
@@ -189,7 +216,7 @@
 </div>
 
 {#if showForm}
-  <Modal wide onclose={closeForm} title={editId ? '编辑纪念日' : '新建纪念日'}>
+  <Modal wide dirty={formDirty} onclose={closeForm} title={editId ? '编辑纪念日' : '新建纪念日'}>
     <div class="q-stack--tight flex flex-col">
       <PersonPicker
         bind:value={form.person_id}

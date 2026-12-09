@@ -33,6 +33,17 @@ export function navigate(to: string) {
   route.set(parse(location));
 }
 
+/**
+ * 只替换当前历史记录：筛选条件同步、关闭 ?new 引导、消费一次性 ?focus 用。
+ * 与 navigate 的区别是不新增后退项，后退不会又回到同一个弹窗。
+ */
+export function replace(to: string) {
+  if (!to.startsWith('/')) to = '/' + to;
+  if (location.pathname + location.search === to) return;
+  history.replaceState({}, '', to);
+  route.set(parse(location));
+}
+
 window.addEventListener('popstate', () => route.set(parse(location)));
 
 /**

@@ -11,6 +11,7 @@
     person = null,
     categories = [],
     tags = [],
+    dirty = $bindable(false),
     onsave,
     oncancel,
     onrelchange
@@ -18,6 +19,8 @@
     person?: Person | null;
     categories?: Category[];
     tags?: Tag[];
+    /** 表单有改动时置 true，外层弹窗据此在关闭前确认 */
+    dirty?: boolean;
     onsave?: (saved: Person) => void;
     oncancel?: () => void;
     /** 关系变动时只刷新外层数据，不走 onsave，免得弹窗被关掉 */
@@ -135,6 +138,29 @@
   let selectedTags = $state<number[]>([]);
   let selectedCats = $state<number[]>([]);
   let saving = $state(false);
+  // 当前标签是否真的读到了。读失败时 selectedTags 是空数组，保存时若不区分，
+  // 差集会把它当成「用户清空了所有标签」而把原有标签全删掉。
+  let tagsLoaded = $state(true);
+  // 本次弹窗内已创建的人物 id：人物保存成功但标签同步失败时，再点保存不能重复新建
+  let savedPersonId = $state('');
+  // 脏值基线：表单灌入完成（含标签读取）后记录一次，之后任何改动都算未保存
+  let baseline = $state('');
+
+  function snapshot() {
+    return JSON.stringify([
+      form,
+      [...selectedCats].sort((a, b) => a - b),
+      [...selectedTags].sort((a, b) => a - b)
+    ]);
+  }
+  function markClean() {
+    baseline = untrack(() => snapshot());
+    dirty = false;
+  }
+
+  $effect(() => {
+    if (baseline) dirty = snapshot() !== baseline;
+  });
   // 同名 / 同手机号 / 同微信的疑似重复记录
   let dups = $state<Person[]>([]);
   let dupTimer: ReturnType<typeof setTimeout> | undefined;
@@ -208,11 +234,16 @@
         Object.assign(filled, splitName(p.name));
       }
       form = filled;
+      tagsLoaded = false;
+      baseline = '';
+      dirty = false;
       loadTags(p.id);
     } else {
       form = emptyForm();
       selectedTags = [];
       selectedCats = [];
+      tagsLoaded = true;
+      markClean();
     }
   });
 
@@ -222,11 +253,15 @@
         `/api/v1/taggings/of?target_type=person&target_id=${id}`
       )) as Tag[];
       selectedTags = owned.map((t) => t.id);
+      tagsLoaded = true;
     } catch (err) {
-      // 这里回退成空标签，保存时差集会真的把原标签全删掉，失败必须说
+      // 这里回退成空标签，保存时差集会真的把原标签全删掉，失败必须说；
+      // 同时标记 tagsLoaded=false，保存时只增不删。
       toast.fail('加载失败', err);
       selectedTags = [];
+      tagsLoaded = false;
     }
+    markClean();
   }
 
   function toggleTag(id: number) {
@@ -263,12 +298,17 @@
   }
 
   async function submit() {
+    if (saving) return;
     if (!composedName().trim()) {
       toast.error('姓、名至少填一项');
       return;
     }
     saving = true;
-    const isEdit = !!person?.id;
+    // 人物其实已经建好、只是标签同步失败时（savedPersonId 非空），
+    // 再点保存要走更新而不是再 POST 一条重名记录
+    const editingId = person?.id || savedPersonId;
+    const isEdit = !!editingId;
+    const createdNow = !editingId;
     try {
       const body: any = { ...form, name: composedName().trim() };
       // PUT 是整行覆盖：表单没管的列必须原样带回，否则一次普通编辑
@@ -281,30 +321,59 @@
       // 圈子可多选，随整行 PUT 一起提交；空数组即「不归入任何圈子」
       body.category_ids = selectedCats;
       let saved: Person;
-      if (person?.id) {
-        saved = (await API.put(`/api/v1/people/${person.id}`, body)) as Person;
+      if (editingId) {
+        saved = (await API.put(`/api/v1/people/${editingId}`, body)) as Person;
       } else {
         saved = (await API.post('/api/v1/people', body)) as Person;
+        savedPersonId = saved.id;
       }
-      // 标签：先取当前集合，做差集增删
-      const before = (
-        (await API.get(`/api/v1/taggings/of?target_type=person&target_id=${saved.id}`)) as Tag[]
-      ).map((t) => t.id);
-      for (const id of selectedTags.filter((x) => !before.includes(x))) {
-        await API.post('/api/v1/taggings/add', {
-          target_type: 'person',
-          target_id: saved.id,
-          tag_id: id
-        });
+
+      // 标签：只有确实读到了当前集合才允许做「删」的差集。
+      // 读失败时宁可只补新增、保留原有标签，也不能把界面上的空当成空集合。
+      let tagWarning = false;
+      if (tagsLoaded) {
+        let before: number[] | null = null;
+        try {
+          before = (
+            (await API.get(
+              `/api/v1/taggings/of?target_type=person&target_id=${saved.id}`
+            )) as Tag[]
+          ).map((t) => t.id);
+          for (const id of selectedTags.filter((x) => !before!.includes(x))) {
+            await API.post('/api/v1/taggings/add', {
+              target_type: 'person',
+              target_id: saved.id,
+              tag_id: id
+            });
+          }
+          for (const id of before.filter((x) => !selectedTags.includes(x))) {
+            await API.post('/api/v1/taggings/remove', {
+              target_type: 'person',
+              target_id: saved.id,
+              tag_id: id
+            });
+          }
+        } catch {
+          // 标签同步失败不影响人物本身已保存：只补新增，绝不删除
+          before = null;
+          tagWarning = true;
+        }
+      } else {
+        tagWarning = true;
+        // 标签没读到，界面上的选中项只是用户新加的：逐个补上（taggings/add 幂等）
+        for (const id of selectedTags) {
+          await API.post('/api/v1/taggings/add', {
+            target_type: 'person',
+            target_id: saved.id,
+            tag_id: id
+          }).catch(() => {});
+        }
       }
-      for (const id of before.filter((x) => !selectedTags.includes(x))) {
-        await API.post('/api/v1/taggings/remove', {
-          target_type: 'person',
-          target_id: saved.id,
-          tag_id: id
-        });
+
+      toast.ok(createdNow ? '已保存' : '已更新');
+      if (tagWarning) {
+        toast.info('人物已保存；标签未能同步，原有标签已保留，可重新打开编辑确认');
       }
-      toast.ok(isEdit ? '已更新' : '已保存');
       onsave?.(saved);
     } catch (err) {
       toast.fail('保存失败', err);

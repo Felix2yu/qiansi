@@ -7,7 +7,8 @@
   import Empty from '../lib/ui/Empty.svelte';
   import LoadError from '../lib/ui/LoadError.svelte';
   import DatePicker from '../lib/ui/DatePicker.svelte';
-  import { route, navigate } from '../lib/router';
+  import { route, navigate, replace } from '../lib/router';
+  import { urlQuery, urlInt, syncQuery, trackScroll, restoreScroll } from '../lib/listState';
   import PersonPicker from '../lib/PersonPicker.svelte';
   import { selfFirst, personLabel, loadSelf } from '../lib/self.svelte';
   import { dict, ensure, refresh } from '../lib/dict.svelte';
@@ -26,6 +27,8 @@
   const types = $derived(dict.eventTypes);
   let showForm = $state(false);
   let editId = $state('');
+  // 表单是否有未保存改动：由 EventForm 回写，关闭弹窗时据此确认
+  let formDirty = $state(false);
   // 新建预填：引用保持稳定，组件只在打开时读取，变动会重置用户已填内容
   let formPreset = $state<{ event_date?: string; participant_ids?: string[] }>({});
 
@@ -59,15 +62,18 @@
   function openNew() {
     formPreset = { event_date: todayLocal() };
     editId = '';
+    formDirty = false;
     showForm = true;
   }
   function openEdit(id: string) {
     editId = id;
+    formDirty = false;
     showForm = true;
   }
   function closeForm() {
     showForm = false;
     editId = '';
+    formDirty = false;
   }
   async function afterForm() {
     closeForm();
@@ -137,15 +143,68 @@
     // 失败时页码已自增，直接再点会跳过一整页且无提示；退回失败前的位置
     if (loadError) page = prev;
   }
+
+  // ===== 列表状态续接：筛选进 URL、滚动位置进 sessionStorage =====
+  let ready = $state(false);
+
+  function readFilters() {
+    filterPerson = urlQuery('person');
+    filterQuery = urlQuery('q');
+    filterType = urlQuery('type');
+    filterFrom = urlQuery('from');
+    filterTo = urlQuery('to');
+  }
+
+  async function loadInitial() {
+    // 先取 p：load() 会把 page 归零，随后的 URL 同步又会把 p 从地址栏抹掉
+    const savedPage = urlInt('p');
+    await load();
+    for (let i = 1; i <= savedPage && hasMore && !loadError; i++) {
+      page = i;
+      await load(false);
+    }
+  }
+
+  // 筛选同步与一次性 ?focus 消费放在同一个 effect 里：
+  // 若先写筛选会把 focus 参数冲掉，必须先消费 focus 再回写地址
+  $effect(() => {
+    if (!ready || onlyTimeline) return;
+    if (location.pathname !== '/events') return;
+    // ?new=1 是一次性引导：交给下面的 effect 消费，别在这里先把参数冲掉
+    if ($route.query.new === '1') return;
+    const focusId = $route.query.focus;
+    if (focusId) {
+      // 全局搜索点进某条往来：直接打开它的编辑框，不再让人从列表里自己翻
+      openEdit(focusId);
+      replace('/events');
+      return;
+    }
+    syncQuery('/events', {
+      q: filterQuery.trim(),
+      person: filterPerson,
+      type: filterType,
+      from: filterFrom,
+      to: filterTo,
+      p: page || ''
+    });
+  });
+
   onMount(() => {
+    const stopScroll = trackScroll();
     loadSelf();
     if (onlyTimeline) {
       loadTimeline();
-      return;
+      return stopScroll;
     }
     // 字典进缓存后，翻页与切筛选只剩 /api/v1/events 一个请求
     ensure('eventTypes');
-    load(true);
+    readFilters();
+    ready = true;
+    void (async () => {
+      await loadInitial();
+      if (!$route.query.focus) restoreScroll();
+    })();
+    return stopScroll;
   });
 
   // 首启引导用 /events?new=1 把「记一次往来」变成一次点击；带上 with=<人物 id>
@@ -252,10 +311,9 @@
           {#each types as t (t.id)}<option value={String(t.id)}>{t.name}</option>{/each}
         </select>
         <!-- 日期区间：起止都给才限死，只给一个就是「从某天起 / 到某天止」。
-             整组 shrink-0，空间不够时由外层工具条整行换行——组内 flex-wrap
-             会把「起始」和「至/截止」拆到两行，至字悬空特别怪 -->
-        <div class="flex shrink-0 items-center gap-1.5">
-          <div class="w-40">
+             窄屏整组独占一行并允许内部换行，避免两个 w-40 把 320px 屏撑出横向滚动 -->
+        <div class="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap">
+          <div class="w-36 sm:w-40">
             <DatePicker
               bind:value={filterFrom}
               onchange={() => load()}
@@ -264,7 +322,7 @@
             />
           </div>
           <span class="text-xs" style="color: var(--q-muted);">至</span>
-          <div class="w-40">
+          <div class="w-36 sm:w-40">
             <DatePicker
               bind:value={filterTo}
               onchange={() => load()}
@@ -372,11 +430,12 @@
 </div>
 
 {#if showForm && !onlyTimeline}
-  <Modal wide onclose={closeForm} title={editId ? '编辑往来' : '新建往来'}>
+  <Modal wide dirty={formDirty} onclose={closeForm} title={editId ? '编辑往来' : '新建往来'}>
     <EventForm
       {editId}
       preset={formPreset}
       {types}
+      bind:dirty={formDirty}
       onsave={afterForm}
       oncancel={closeForm}
       onremove={remove}

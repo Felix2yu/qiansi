@@ -1297,19 +1297,19 @@ func TestEventStore_Search(t *testing.T) {
 				t.Fatalf("仅微信 subtitle: %s", r.Subtitle)
 			}
 		case "event":
-			if r.Path != "/events" || r.Date != "2026-04-01" || r.Subtitle != "聊了近况" {
+			if r.Path != "/events?focus="+r.ID || r.Date != "2026-04-01" || r.Subtitle != "聊了近况" {
 				t.Fatalf("event 结果不符: %+v", r)
 			}
 		case "memo":
-			if r.Path != "/memos" || r.Subtitle != "2026-12-01" {
+			if r.Path != "/memos?focus="+r.ID || r.Subtitle != "2026-12-01" {
 				t.Fatalf("memo 结果不符: %+v", r)
 			}
 		case "transaction":
-			if r.Path != "/money" {
+			if r.Path != "/money?focus="+r.ID {
 				t.Fatalf("transaction path: %s", r.Path)
 			}
 		case "anniversary":
-			if r.Path != "/anniversaries" || r.Date != "1990-06-01" {
+			if r.Path != "/anniversaries?focus="+r.ID || r.Date != "1990-06-01" {
 				t.Fatalf("anniversary 结果不符: %+v", r)
 			}
 		}

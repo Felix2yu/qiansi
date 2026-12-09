@@ -1837,15 +1837,17 @@ func (s *Store) Search(ctx context.Context, q string, perType int) ([]*SearchRes
 			if err := rows.Scan(&id, &title, &sub, &date); err != nil {
 				continue
 			}
-			path := "/events"
+			// 带上 ?focus=<id>：前端据此直接打开这条记录的编辑框，
+			// 而不是只落到列表第一页让人自己找
+			path := "/events?focus=" + id
 			if qr.kind == "memo" {
-				path = "/memos"
+				path = "/memos?focus=" + id
 			}
 			if qr.kind == "transaction" {
-				path = "/money"
+				path = "/money?focus=" + id
 			}
 			if qr.kind == "anniversary" {
-				path = "/anniversaries"
+				path = "/anniversaries?focus=" + id
 			}
 			out = append(out, &SearchResult{Type: qr.kind, ID: id, Title: title, Subtitle: sub, Date: date, Path: path})
 		}

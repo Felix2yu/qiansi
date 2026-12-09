@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { API, todayLocal, REF_TYPE_LABEL, type Reminder } from '../lib/api';
   import { todayStr } from '../lib/today.svelte';
   import { loadSelf } from '../lib/self.svelte';
@@ -22,6 +22,16 @@
   let showForm = $state(false);
   let editId = $state('');
   let form = $state(emptyForm());
+  // 表单未保存改动标记：外层弹窗据此在关闭前确认
+  let formDirty = $state(false);
+  let formBaseline = $state('');
+  function markFormClean() {
+    formBaseline = untrack(() => JSON.stringify(form));
+    formDirty = false;
+  }
+  $effect(() => {
+    if (formBaseline) formDirty = JSON.stringify(form) !== formBaseline;
+  });
   // 编辑时把待办自带的名字交给选人控件显示，省一次回查
   let pickedName = $state('');
 
@@ -50,6 +60,7 @@
     editId = '';
     form = emptyForm();
     pickedName = '';
+    markFormClean();
     showForm = true;
   }
 
@@ -75,12 +86,14 @@
       person_id: r.person_id || '',
       status: r.status || 'pending'
     };
+    markFormClean();
     showForm = true;
   }
 
   function closeForm() {
     showForm = false;
     editId = '';
+    formDirty = false;
   }
 
   async function submit() {
@@ -271,7 +284,7 @@
 </div>
 
 {#if showForm}
-  <Modal wide onclose={closeForm} title={editId ? '编辑待办' : '新建待办'}>
+  <Modal wide dirty={formDirty} onclose={closeForm} title={editId ? '编辑待办' : '新建待办'}>
     <div class="q-stack--tight flex flex-col">
       <input bind:value={form.title} class="q-input" placeholder="待办内容" />
       <DatePicker bind:value={form.due_at} placeholder="截止日期" />

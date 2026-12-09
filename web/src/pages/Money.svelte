@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
+  import { route, replace } from '../lib/router';
+  import { urlQuery, urlInt, syncQuery, trackScroll, restoreScroll } from '../lib/listState';
   import {
     API,
     yuan,
@@ -47,6 +49,16 @@
   let showForm = $state(false);
   let editId = $state('');
   let form = $state(emptyForm());
+  // 表单是否有未保存改动：关闭弹窗时据此确认
+  let formDirty = $state(false);
+  let formBaseline = $state('');
+  function markFormClean() {
+    formBaseline = untrack(() => JSON.stringify(form));
+    formDirty = false;
+  }
+  $effect(() => {
+    if (formBaseline) formDirty = JSON.stringify(form) !== formBaseline;
+  });
   // 编辑时把账目自带的名字交给选人控件显示，省一次回查
   let pickedName = $state('');
   // 还款面板
@@ -55,6 +67,9 @@
   let repayAmount = $state('');
   let repayDate = $state(todayLocal());
   let repayNote = $state('');
+  // 提交中标志：没有它，连点两下「登记」会生成两条相同还款
+  let repaySaving = $state(false);
+  const repayWord = $derived(repayOf?.direction === 'out' ? '收款' : '还款');
 
   function emptyForm() {
     return {
@@ -132,27 +147,71 @@
     // 失败时页码已自增，直接再点会跳过一整页且无提示；退回失败前的位置
     if (loadError) page = prev;
   }
+
+  // ===== 列表状态续接：筛选进 URL、滚动位置进 sessionStorage =====
+  let ready = $state(false);
+
+  function readFilters() {
+    filterPerson = urlQuery('person');
+    filterKind = urlQuery('kind');
+    filterSettled = urlQuery('settled');
+    filterFrom = urlQuery('from');
+    filterTo = urlQuery('to');
+  }
+
+  async function loadInitial() {
+    // 先取 p：load() 会把 page 归零，随后的 URL 同步又会把 p 从地址栏抹掉
+    const savedPage = urlInt('p');
+    await load();
+    for (let i = 1; i <= savedPage && hasMore && !loadError; i++) {
+      page = i;
+      await load(false);
+    }
+  }
+
+  // 先消费一次性 ?focus（全局搜索点进来的那条账目），再回写筛选，避免互相冲掉
+  $effect(() => {
+    if (!ready) return;
+    if (location.pathname !== '/money') return;
+    const focusId = $route.query.focus;
+    if (focusId) {
+      void openEditById(focusId);
+      replace('/money');
+      return;
+    }
+    syncQuery('/money', {
+      person: filterPerson,
+      kind: filterKind,
+      settled: filterSettled,
+      from: filterFrom,
+      to: filterTo,
+      p: page || ''
+    });
+  });
+
   onMount(() => {
+    const stopScroll = trackScroll();
     loadSelf();
     ensure('events');
-    load(true);
+    readFilters();
+    ready = true;
+    void (async () => {
+      await loadInitial();
+      if (!$route.query.focus) restoreScroll();
+    })();
+    return stopScroll;
   });
 
   function openCreate() {
     editId = '';
     form = emptyForm();
     pickedName = '';
+    markFormClean();
     showForm = true;
   }
 
-  async function openEdit(t: Transaction) {
-    let full: Transaction;
-    try {
-      full = (await API.get(`/api/v1/transactions/${t.id}`)) as Transaction;
-    } catch (err) {
-      toast.fail('读取账目失败', err);
-      return;
-    }
+  // 详情灌入表单（编辑与搜索深链共用）
+  async function fillEdit(full: Transaction) {
     editId = full.id;
     pickedName = full.person_name || '';
     // 当前关联的往来若不在「最近 100 条」里，单独取回来补进选项，
@@ -178,12 +237,32 @@
       // PUT 整行覆盖：不回传的话，还款自动结清时写入的时间戳会被抹掉
       settled_at: full.settled_at || ''
     };
+    markFormClean();
     showForm = true;
+  }
+
+  async function openEdit(t: Transaction) {
+    try {
+      const full = (await API.get(`/api/v1/transactions/${t.id}`)) as Transaction;
+      await fillEdit(full);
+    } catch (err) {
+      toast.fail('读取账目失败', err);
+    }
+  }
+
+  async function openEditById(id: string) {
+    try {
+      const full = (await API.get(`/api/v1/transactions/${id}`)) as Transaction;
+      await fillEdit(full);
+    } catch (err) {
+      toast.fail('读取账目失败', err);
+    }
   }
 
   function closeForm() {
     showForm = false;
     editId = '';
+    formDirty = false;
   }
 
   let saving = $state(false);
@@ -263,13 +342,14 @@
   }
 
   async function submitRepay() {
-    if (!repayOf) return;
+    if (!repayOf || repaySaving) return;
     const fen = toFen(repayAmount);
     if (fen <= 0) {
-      toast.error('请填写还款金额（元）');
+      toast.error(`请填写${repayWord}金额（元）`);
       return;
     }
     const txId = repayOf.id;
+    repaySaving = true;
     try {
       await API.post(`/api/v1/transactions/${txId}/repayments`, {
         amount_fen: fen,
@@ -285,11 +365,19 @@
       repayNote = '';
       await load();
       await refreshRepay();
-      toast.ok('已登记还款');
+      toast.ok(`已登记${repayWord}`);
     } catch (err) {
-      toast.fail('还款登记失败', err);
+      toast.fail(`${repayWord}登记失败`, err);
       await refreshRepay().catch(() => {});
+    } finally {
+      repaySaving = false;
     }
+  }
+
+  // 一键填入剩余待还，避免手算（也避免多还一位小数被后端拦回）
+  function fillRemaining() {
+    if (!repayOf) return;
+    repayAmount = yuan(remaining(repayOf));
   }
 
   async function removeRepay(id: string) {
@@ -312,16 +400,26 @@
       toast.fail('删除失败', err);
     }
   }
-  // 只翻转结清标记（用于无需逐笔登记还款的场景）
-  async function toggleSettled(id: string) {
-    let t: Transaction;
+  // 只翻转结清标记（用于「剩下的不用还了」这类场景，不生成还款流水）
+  async function toggleSettled(t: Transaction) {
+    if (!t.settled && remaining(t) > 0) {
+      const ok = await ask({
+        title: '标记为无需归还？',
+        detail: `这笔还有 ¥${yuan(remaining(t))} 未还。标记结清只关闭欠款提示，不会生成还款流水；对方之后真还了，可以再登记一笔还款记录。`,
+        confirmLabel: '标记结清',
+        cancelLabel: '再想想'
+      });
+      if (!ok) return;
+    }
     try {
-      t = (await API.get(`/api/v1/transactions/${id}`)) as Transaction;
-      const settled = !t.settled;
-      await API.put(`/api/v1/transactions/${id}`, { ...t, settled });
+      const fresh = (await API.get(`/api/v1/transactions/${t.id}`)) as Transaction;
+      const settled = !fresh.settled;
+      await API.put(`/api/v1/transactions/${t.id}`, { ...fresh, settled });
       // 翻回去就是撤销，不必再点一次
-      toast.undoable(settled ? '已结清' : '已取消结清', async () => {
-        await API.put(`/api/v1/transactions/${id}`, { ...t, settled: !settled }).catch(() => {});
+      toast.undoable(settled ? '已标记结清' : '已取消结清', async () => {
+        await API.put(`/api/v1/transactions/${t.id}`, { ...fresh, settled: !settled }).catch(
+          () => {}
+        );
         await load();
       });
       await load();
@@ -373,9 +471,9 @@
         <option value="0">未结清</option>
         <option value="1">已结清</option>
       </select>
-      <!-- 整组 shrink-0：组内 flex-wrap 会把起始/至/截止拆行（同往来页） -->
-      <div class="flex shrink-0 items-center gap-1.5">
-        <div class="w-40">
+      <!-- 窄屏整组独占一行并允许换行：两个 w-40 会把 320px 屏撑出横向滚动 -->
+      <div class="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap">
+        <div class="w-36 sm:w-40">
           <DatePicker
             bind:value={filterFrom}
             onchange={() => load()}
@@ -384,7 +482,7 @@
           />
         </div>
         <span class="text-xs" style="color: var(--q-muted);">至</span>
-        <div class="w-40">
+        <div class="w-36 sm:w-40">
           <DatePicker
             bind:value={filterTo}
             onchange={() => load()}
@@ -408,11 +506,12 @@
           >
             {out ? '出' : '入'}
           </div>
-          <div class="min-w-40 flex-1">
+          <div class="min-w-0 flex-1">
             <div class="truncate text-sm font-medium">
               {who(t)}{t.title && ` · ${t.title}`}
             </div>
-            <div class="q-num mt-0.5 truncate text-xs" style="color: var(--q-muted);">
+            <!-- 不加 truncate：还款/待还与日期在窄屏要能换行显示，而不是被省略号吃掉 -->
+            <div class="q-num mt-0.5 text-xs" style="color: var(--q-muted);">
               <span class="q-money">¥{yuan(t.amount_fen)}</span> · {KIND_LABEL[t.kind] || t.kind} ·
               {DIRECTION_LABEL[t.direction] || t.direction} ·
               {new Date(t.occurred_at).toLocaleDateString()}
@@ -435,10 +534,10 @@
           <div class="flex shrink-0 items-center gap-1">
             {#if t.kind === 'loan'}
               <button class="q-btn q-btn--ghost q-btn--sm" onclick={() => openRepay(t)}>
-                还款
+                {out ? '收款' : '还款'}
               </button>
-              <button class="q-btn q-btn--ghost q-btn--sm" onclick={() => toggleSettled(t.id)}>
-                {t.settled ? '取消结清' : '结清'}
+              <button class="q-btn q-btn--ghost q-btn--sm" onclick={() => toggleSettled(t)}>
+                {t.settled ? '取消结清' : remaining(t) > 0 ? '无需归还' : '结清'}
               </button>
             {/if}
             <button class="q-btn q-btn--ghost q-btn--sm" onclick={() => openEdit(t)}>编辑</button>
@@ -479,7 +578,7 @@
 </div>
 
 {#if showForm}
-  <Modal wide onclose={closeForm} title={editId ? '编辑账目' : '新建账目'}>
+  <Modal wide dirty={formDirty} onclose={closeForm} title={editId ? '编辑账目' : '新建账目'}>
     <div class="q-stack--tight flex flex-col">
       <PersonPicker
         bind:value={form.person_id}
@@ -537,11 +636,11 @@
 {/if}
 
 {#if repayOf}
-  <Modal wide onclose={() => (repayOf = null)} title={`还款流水 · ${who(repayOf)}`}>
+  <Modal wide onclose={() => (repayOf = null)} title={`${repayWord}流水 · ${who(repayOf)}`}>
     <div class="q-stack">
       <div class="q-well q-num text-sm" style="color: var(--q-muted);">
-        本金 <span class="q-money">¥{yuan(repayOf.amount_fen)}</span> · 已还
-        <span class="q-money">¥{yuan(repayOf.repaid_fen || 0)}</span> · 待还
+        本金 <span class="q-money">¥{yuan(repayOf.amount_fen)}</span> · 已{repayWord}
+        <span class="q-money">¥{yuan(repayOf.repaid_fen || 0)}</span> · 待{repayWord}
         <span class="q-money font-semibold" style="color: var(--q-text);">
           ¥{yuan(remaining(repayOf))}
         </span>
@@ -562,7 +661,7 @@
             </button>
           </li>
         {:else}
-          <li class="py-1 text-sm" style="color: var(--q-muted);">还没有还款记录</li>
+          <li class="py-1 text-sm" style="color: var(--q-muted);">还没有{repayWord}记录</li>
         {/each}
       </ul>
       <div class="grid grid-cols-3 gap-2">
@@ -571,16 +670,25 @@
           step="0.01"
           min="0"
           bind:value={repayAmount}
-          placeholder="本次还款（元）"
+          placeholder={`本次${repayWord}（元）`}
           class="q-input"
         />
         <DatePicker bind:value={repayDate} />
         <input bind:value={repayNote} placeholder="备注（可选）" class="q-input" />
       </div>
+      {#if remaining(repayOf) > 0}
+        <div>
+          <button class="link-btn" onclick={fillRemaining}>
+            填入剩余 ¥{yuan(remaining(repayOf))}，一次{repayWord === '收款' ? '收' : '还'}清
+          </button>
+        </div>
+      {/if}
     </div>
     {#snippet foot()}
       <button class="q-btn q-btn--ghost" onclick={() => (repayOf = null)}>关闭</button>
-      <button class="q-btn q-btn--primary" onclick={submitRepay}>记一笔</button>
+      <button class="q-btn q-btn--primary" onclick={submitRepay} disabled={repaySaving}>
+        {repaySaving ? '登记中…' : `登记${repayWord}`}
+      </button>
     {/snippet}
   </Modal>
 {/if}

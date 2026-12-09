@@ -80,6 +80,19 @@
   let quick = $state<'' | 'money' | 'memo'>('');
   let quickText = $state('');
   let quickAmount = $state('');
+  // 快捷记账不能只会「我借出」：收到还款、对方代付、礼物都要能记对方向
+  const QUICK_MONEY_KINDS = [
+    { v: 'loan_out', label: '我借出（对方欠我）', kind: 'loan', direction: 'out' },
+    { v: 'loan_in', label: '我借入（我欠对方）', kind: 'loan', direction: 'in' },
+    { v: 'gift_out', label: '我随出礼金 / 礼物', kind: 'gift', direction: 'out' },
+    { v: 'gift_in', label: '我收到礼金 / 礼物', kind: 'gift', direction: 'in' },
+    { v: 'expense_out', label: '共同花销（我支出）', kind: 'expense', direction: 'out' },
+    { v: 'other_out', label: '其它支出', kind: 'other', direction: 'out' }
+  ] as const;
+  let quickMoneyKind = $state<string>('loan_out');
+  // 表单未保存改动标记：外层弹窗据此在关闭前确认
+  let editDirty = $state(false);
+  let eventDirty = $state(false);
   // 往来表单：复用往来页的新建/编辑框
   let showEventForm = $state(false);
   let eventEditId = $state('');
@@ -91,11 +104,13 @@
   function openEventForm(editId = '') {
     eventPreset = { event_date: todayLocal(), participant_ids: [id] };
     eventEditId = editId;
+    eventDirty = false;
     showEventForm = true;
   }
   function closeEventForm() {
     showEventForm = false;
     eventEditId = '';
+    eventDirty = false;
   }
   async function afterEventForm() {
     closeEventForm();
@@ -206,7 +221,7 @@
     }
   }
 
-  let quickSaving = false;
+  let quickSaving = $state(false);
   async function submitQuick() {
     if (quickSaving) return;
     if (!quick) return;
@@ -219,10 +234,12 @@
           toast.error('请填写金额（元）');
           return;
         }
+        const preset =
+          QUICK_MONEY_KINDS.find((k) => k.v === quickMoneyKind) ?? QUICK_MONEY_KINDS[0];
         await API.post('/api/v1/transactions', {
           person_id: id,
-          kind: 'loan',
-          direction: 'out',
+          kind: preset.kind,
+          direction: preset.direction,
           amount_fen: fen,
           title: text,
           occurred_at: todayLocal()
@@ -478,7 +495,14 @@
           {/if}
         </div>
         <div class="flex shrink-0 flex-col items-center gap-0.5">
-          <button class="q-iconbtn" title="编辑" onclick={() => (showEdit = true)}>
+          <button
+            class="q-iconbtn"
+            title="编辑"
+            onclick={() => {
+              editDirty = false;
+              showEdit = true;
+            }}
+          >
             <Edit3 size={16} />
           </button>
           <button
@@ -632,10 +656,17 @@
         </div>
         {#if quick}
           <div class="mt-3 flex flex-wrap gap-2">
+            {#if quick === 'money'}
+              <select bind:value={quickMoneyKind} class="q-select w-full sm:w-56">
+                {#each QUICK_MONEY_KINDS as k (k.v)}
+                  <option value={k.v}>{k.label}</option>
+                {/each}
+              </select>
+            {/if}
             <input
               bind:value={quickText}
               class="q-input min-w-[200px] flex-1"
-              placeholder={quick === 'memo' ? 'TA 说了什么' : '用途，如 借款'}
+              placeholder={quick === 'memo' ? 'TA 说了什么' : '用途，如 代垫票款'}
             />
             {#if quick === 'money'}
               <input
@@ -647,7 +678,9 @@
                 placeholder="金额（元）"
               />
             {/if}
-            <button class="q-btn q-btn--primary" onclick={submitQuick}>保存</button>
+            <button class="q-btn q-btn--primary" disabled={quickSaving} onclick={submitQuick}>
+              {quickSaving ? '保存中…' : '保存'}
+            </button>
           </div>
         {/if}
       </section>
@@ -830,11 +863,12 @@
 {/if}
 
 {#if showEdit && person}
-  <Modal wide onclose={() => (showEdit = false)} title="编辑联系人">
+  <Modal wide dirty={editDirty} onclose={() => (showEdit = false)} title="编辑联系人">
     <PersonForm
       {person}
       {categories}
       {tags}
+      bind:dirty={editDirty}
       onsave={() => {
         showEdit = false;
         load();
@@ -846,10 +880,11 @@
 {/if}
 
 {#if showEventForm}
-  <Modal wide onclose={closeEventForm} title={eventEditId ? '编辑往来' : '新建往来'}>
+  <Modal wide dirty={eventDirty} onclose={closeEventForm} title={eventEditId ? '编辑往来' : '新建往来'}>
     <EventForm
       editId={eventEditId}
       preset={eventPreset}
+      bind:dirty={eventDirty}
       onsave={afterEventForm}
       oncancel={closeEventForm}
       onremove={removeEvent}

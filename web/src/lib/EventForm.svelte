@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { API, todayLocal, toFen, yuan, type Event, type EventType, type EventBill } from './api';
   import DatePicker from './ui/DatePicker.svelte';
-  import { selfFirst, personLabel, loadSelf, isSelf } from './self.svelte';
+  import { selfFirst, personLabel, loadSelf, isSelf, self } from './self.svelte';
   import { dict, ensure } from './dict.svelte';
   import { searchPeople, resolvePeople, type PersonLite } from './personSearch';
   import PersonPicker from './PersonPicker.svelte';
@@ -14,6 +14,7 @@
     editId = '',
     preset = {},
     types = null,
+    dirty = $bindable(false),
     onsave,
     oncancel,
     onremove
@@ -24,6 +25,8 @@
     preset?: { event_date?: string; participant_ids?: string[] };
     /** 传入可复用父级已加载的数据，不传则自行请求 */
     types?: EventType[] | null;
+    /** 表单有改动时置 true，外层弹窗据此在关闭前确认 */
+    dirty?: boolean;
     onsave?: () => void;
     oncancel?: () => void;
     /** 提供后编辑态显示删除按钮，由父级确认并删除 */
@@ -110,6 +113,20 @@
   // 礼金金额一变就决定要不要问归属人，省得空着时也摊一排下拉框
   const giftFen = $derived(toFen(form.gift_yuan));
 
+  // 脏值检测：数据灌入完成后记一次基线，之后改动即视为未保存。
+  // 只比对表单字段与开销明细；已即时落库的账单不算表单改动。
+  let baseline = $state('');
+  function snapshot() {
+    return JSON.stringify([form, expenseRows]);
+  }
+  function markClean() {
+    baseline = untrack(() => snapshot());
+    dirty = false;
+  }
+  $effect(() => {
+    if (baseline) dirty = snapshot() !== baseline;
+  });
+
   // 切换新建 / 编辑目标时刷新表单；seq 用于丢弃过期的详情响应
   let loadSeq = 0;
   $effect(() => {
@@ -120,12 +137,16 @@
       expenseRows = [];
       peopleQuery = '';
       bills = [];
+      markClean();
     }
   });
 
   // 父级没传数据时读共享字典，避免每个调用方都写一遍（只看初始值，故用 untrack）
   untrack(() => {
-    void loadSelf();
+    void loadSelf().then(() => {
+      // 开销归属推荐要带上本人；先 resolve 进 known 才能显示「我 · 名字」
+      if (self.id) void remember([self.id]);
+    });
     if (!types) void ensure('eventTypes');
     void runSearch();
     if (preset.participant_ids?.length) void remember(preset.participant_ids);
@@ -179,6 +200,8 @@
         gift_person_id: d.gift_person_id || ''
       };
       peopleQuery = '';
+      // 详情灌入完成：这一刻的表单即基线
+      markClean();
       // 详情里已带姓名，直接记下，省得回查
       const seen = (d.participants || []).filter((p) => p.id);
       if (seen.length) {
@@ -234,6 +257,14 @@
   const pickedPeople = $derived(
     form.participant_ids.map((id) => known[id]).filter(Boolean) as PersonLite[]
   );
+  // 往来里本人是隐含参与人（记录的都是我参加的局），开销归属推荐必须带上「我」，
+  // 否则只勾了好友时下拉里翻不到自己，只能靠打字搜。
+  const expensePrefer = $derived.by(() => {
+    const others = pickedPeople.filter((p) => p.id && p.id !== self.id);
+    if (!self.id) return others;
+    const me: PersonLite = known[self.id] ? known[self.id] : { id: self.id, name: '我' };
+    return selfFirst([me, ...others]);
+  });
   // 开销/礼金没指定归属人时，后端会取首位参与人——把这个隐含默认显式写出来，
   // 不让用户以为「没选就是没归属」。
   const firstParticipantName = $derived(pickedPeople[0]?.name || '');
@@ -356,9 +387,10 @@
       const lines: any[] = [];
       for (const r of filledExpenseRows) {
         const fen = toFen(r.amount_yuan);
-        const person = r.person_id || form.participant_ids[0] || '';
+        // 没选归属时：先首位参与人，再落到本人（我付的饭钱很常见）
+        const person = r.person_id || form.participant_ids[0] || self.id || '';
         if (!person) {
-          toast.error('填写开销时需要选择参与人或指定开销归属人');
+          toast.error('填写开销时需要选择参与人、指定归属人，或先设置本人');
           return;
         }
         const line: any = { amount_fen: fen, person_id: person };
@@ -500,10 +532,12 @@
               <PersonPicker
                 bind:value={row.person_id}
                 selectedName={known[row.person_id]?.name || ''}
-                prefer={pickedPeople}
-                placeholder={firstParticipantName
-                  ? `归属 · 默认 ${firstParticipantName}`
-                  : '归属（需指定）'}
+                prefer={expensePrefer}
+                placeholder={row.person_id
+                  ? '归属'
+                  : expensePrefer[0]
+                    ? `归属 · 默认 ${personLabel(expensePrefer[0])}`
+                    : '归属（需指定）'}
               />
               <button
                 type="button"

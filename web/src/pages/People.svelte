@@ -15,7 +15,8 @@
   import PageHeader from '../lib/ui/PageHeader.svelte';
   import Empty from '../lib/ui/Empty.svelte';
   import LoadError from '../lib/ui/LoadError.svelte';
-  import { navigate } from '../lib/router';
+  import { navigate, replace } from '../lib/router';
+  import { urlQuery, urlInt, syncQuery, trackScroll, restoreScroll } from '../lib/listState';
   import { Search, Plus, Trash2, Upload, Download, Undo2, Pencil, Users, X } from '@lucide/svelte';
   import { dict, ensure } from '../lib/dict.svelte';
   import { toast, errText } from '../lib/toast.svelte';
@@ -44,6 +45,8 @@
   }
   let showForm = $state(false);
   let editing = $state<Person | null>(null);
+  // 表单是否有未保存改动：由 PersonForm 回写，关闭弹窗时据此确认
+  let formDirty = $state(false);
   let importing = $state(false);
   let vcardInput: HTMLInputElement | undefined = $state();
 
@@ -232,30 +235,95 @@
     // 失败时页码已自增，直接再点会跳过一整页且无提示；退回失败前的位置
     if (loadError) page = prev;
   }
-  async function init() {
-    ensure('categories');
-    ensure('tags');
+
+  // ===== 列表状态续接：筛选进 URL、滚动位置进 sessionStorage =====
+  // 从列表点进人物详情再返回时，搜索词、筛选和位置都还在
+  let ready = $state(false);
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function readFilters() {
+    q = urlQuery('q');
+    selectedCat = urlInt('cat');
+    selectedTag = urlInt('tag');
+    selectedGender = urlQuery('gender');
+    onlyArchived = urlQuery('archived') === '1';
+  }
+
+  // 输入即查（与往来页同节奏），Enter 仍会立即查
+  function scheduleSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => load(), 250);
+  }
+
+  async function loadInitial() {
+    // 先取 p：load() 会把 page 归零，随后的 URL 同步又会把 p 从地址栏抹掉
+    const savedPage = urlInt('p');
     await load();
-    if (mode === 'new') {
-      openCreate();
+    // 返回时把之前翻过的页数一并补回来，否则滚动位置落不到原来那一段
+    for (let i = 1; i <= savedPage && hasMore && !loadError; i++) {
+      page = i;
+      await load(false);
     }
   }
-  onMount(init);
+
+  $effect(() => {
+    if (!ready) return;
+    if (location.pathname !== '/people') return;
+    syncQuery('/people', {
+      q: q.trim(),
+      cat: selectedCat,
+      tag: selectedTag,
+      gender: selectedGender,
+      archived: onlyArchived ? 1 : '',
+      p: page || ''
+    });
+  });
+
+  async function init() {
+    readFilters();
+    ready = true;
+    ensure('categories');
+    ensure('tags');
+    await loadInitial();
+    if (mode === 'new') {
+      openCreate();
+    } else {
+      restoreScroll();
+    }
+  }
+  onMount(() => {
+    const stopScroll = trackScroll();
+    void init();
+    return stopScroll;
+  });
 
   function openCreate() {
     editing = null;
+    formDirty = false;
     showForm = true;
   }
   function openEdit(p: Person) {
     editing = p;
+    formDirty = false;
     showForm = true;
+  }
+  // 关闭新建/编辑弹窗：/people/new 直接关掉会留下一枚刷新就复现的「幽灵弹窗」
+  function closeForm() {
+    showForm = false;
+    editing = null;
+    formDirty = false;
+    if (mode === 'new' && location.pathname === '/people/new') replace('/people');
   }
   async function onSaved(saved: Person) {
     showForm = false;
-    await load();
+    editing = null;
+    formDirty = false;
+    // 新建成功直接进入详情：用 replace，后退回到人物列表而不是「新建」弹窗
     if (mode === 'new' && saved?.id) {
-      navigate(`/people/${saved.id}`);
+      replace(`/people/${saved.id}`);
+      return;
     }
+    await load();
   }
   // 单人删除同样进回收站：5 秒内可就地撤销，之后回回收站找回
   async function remove(p: Person) {
@@ -395,7 +463,12 @@
           class="q-input q-ico-l q-ico-r !py-2"
           placeholder="搜索姓名、备注…"
           bind:value={q}
-          onkeydown={(e) => e.key === 'Enter' && load()}
+          oninput={scheduleSearch}
+          onkeydown={(e) => {
+            if (e.key !== 'Enter') return;
+            clearTimeout(searchTimer);
+            load();
+          }}
         />
         {#if q}
           <button
@@ -654,14 +727,15 @@
 </div>
 
 {#if showForm}
-  <Modal wide onclose={() => (showForm = false)} title={editing ? '编辑联系人' : '新建联系人'}>
+  <Modal wide dirty={formDirty} onclose={closeForm} title={editing ? '编辑联系人' : '新建联系人'}>
     <PersonForm
       person={editing}
       {categories}
       {tags}
+      bind:dirty={formDirty}
       onsave={onSaved}
       onrelchange={() => load()}
-      oncancel={() => (showForm = false)}
+      oncancel={closeForm}
     />
   </Modal>
 {/if}
