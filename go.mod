@@ -11,7 +11,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/unraid/apprise-go v0.4.1
 	golang.org/x/text v0.44.0
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (
