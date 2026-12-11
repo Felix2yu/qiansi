@@ -335,9 +335,7 @@
         let before: number[] | null = null;
         try {
           before = (
-            (await API.get(
-              `/api/v1/taggings/of?target_type=person&target_id=${saved.id}`
-            )) as Tag[]
+            (await API.get(`/api/v1/taggings/of?target_type=person&target_id=${saved.id}`)) as Tag[]
           ).map((t) => t.id);
           for (const id of selectedTags.filter((x) => !before!.includes(x))) {
             await API.post('/api/v1/taggings/add', {

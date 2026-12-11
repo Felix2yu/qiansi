@@ -105,9 +105,7 @@
     let hit = list.find((m) => m.id === focusId);
     if (!hit) {
       try {
-        const more = (await API.get(
-          `/api/v1/memos?promises_only=0&limit=500&offset=0`
-        )) as Memo[];
+        const more = (await API.get(`/api/v1/memos?promises_only=0&limit=500&offset=0`)) as Memo[];
         hit = more.find((m) => m.id === focusId);
       } catch {
         // 读失败按「找不到」提示，不静默停在这一页

@@ -880,7 +880,12 @@
 {/if}
 
 {#if showEventForm}
-  <Modal wide dirty={eventDirty} onclose={closeEventForm} title={eventEditId ? '编辑往来' : '新建往来'}>
+  <Modal
+    wide
+    dirty={eventDirty}
+    onclose={closeEventForm}
+    title={eventEditId ? '编辑往来' : '新建往来'}
+  >
     <EventForm
       editId={eventEditId}
       preset={eventPreset}
