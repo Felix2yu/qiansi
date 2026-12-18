@@ -144,21 +144,7 @@
       fd.append('file', file);
       fd.append('entity_type', 'person');
       fd.append('entity_id', id);
-      const res = await fetch('/api/v1/attachments', {
-        method: 'POST',
-        headers: API.authHeaders(),
-        body: fd
-      });
-      if (!res.ok) {
-        let msg = res.statusText;
-        try {
-          msg = (await res.json()).error || msg;
-        } catch {
-          /* 非 JSON 响应体，沿用 statusText */
-        }
-        throw new Error(msg);
-      }
-      const data = await res.json();
+      const data = await API.postForm<{ url: string }>('/api/v1/attachments', fd);
       // 存可直接渲染的 URL（/uploads/xxx）——avatar_attachment_id 是自由文本字段。
       // PUT 是整行覆盖：GET 带回的是读投影 categories，不补 category_ids 会把圈子清空
       await API.put(`/api/v1/people/${id}`, {

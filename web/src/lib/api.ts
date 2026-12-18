@@ -1,3 +1,20 @@
+import { ApiError as TransportApiError, createHttpClient } from './http-client';
+import type { RequestOptions } from './http-client';
+
+// 传输层统一走前端治理标准副本（.github/scripts/sync-web-preset.py 逐字节同步，勿手改副本）。
+// 业务契约仍留在本文件：Bearer 令牌注入、{error} envelope、204/空体归一。
+const httpClient = createHttpClient({
+  // 后端错误统一是 {"error": "中文原因"}；取不到时退回 statusText，再不行给中文兜底
+  resolveErrorMessage: (ctx) => {
+    if (ctx.jsonOk && ctx.json && typeof ctx.json === 'object' && 'error' in ctx.json) {
+      const msg = (ctx.json as { error: unknown }).error;
+      if (typeof msg === 'string' && msg) return msg;
+    }
+    return undefined;
+  },
+  fallbackErrorMessage: (ctx) => ctx.response.statusText || `请求失败（HTTP ${ctx.status}）`
+});
+
 export const API = (() => {
   const base = '';
   // 若服务端启用了 QIANSI_TOKEN，需要在前端保存同一个令牌
@@ -5,22 +22,17 @@ export const API = (() => {
     const t = localStorage.getItem('q_token') || '';
     return t ? { Authorization: 'Bearer ' + t } : {};
   }
-  async function req<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const res = await fetch(base + path, {
-      ...init,
-      headers: { ...authHeaders(), ...(init.headers || {}) }
-    });
-    if (!res.ok) {
-      let msg = res.statusText;
-      try {
-        msg = (await res.json()).error || msg;
-      } catch {
-        /* 非 JSON 响应体，沿用 statusText */
-      }
-      throw new Error(msg);
+  async function req<T>(path: string, init: RequestOptions = {}): Promise<T> {
+    try {
+      return await httpClient.request<T>(base + path, {
+        ...init,
+        headers: { ...authHeaders(), ...(init.headers || {}) }
+      });
+    } catch (err) {
+      // 上层（toast.fail / 页面 catch）只消费普通 Error 的 message，传输层 ApiError 在这里转回
+      if (err instanceof TransportApiError) throw new Error(err.message, { cause: err });
+      throw err;
     }
-    if (res.status === 204) return undefined as T;
-    return res.json();
   }
   const headers = () => ({ 'Content-Type': 'application/json' });
 
@@ -68,8 +80,16 @@ export const API = (() => {
 
   return {
     get: <T>(p: string) => req<T>(p),
-    post: <T>(p: string, body: any) =>
-      req<T>(p, { method: 'POST', headers: headers(), body: JSON.stringify(body) }),
+    post: <T>(p: string, body: any, options?: RequestOptions) =>
+      req<T>(p, {
+        ...options,
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify(body)
+      }),
+    // multipart 上传：不能预设 Content-Type，边界交给浏览器；默认也不套 30s 超时
+    postForm: <T>(p: string, form: FormData, options?: RequestOptions) =>
+      req<T>(p, { timeoutMs: 0, ...options, method: 'POST', body: form }),
     put: <T>(p: string, body: any) =>
       req<T>(p, { method: 'PUT', headers: headers(), body: JSON.stringify(body) }),
     delete: <T>(p: string, body?: any) =>

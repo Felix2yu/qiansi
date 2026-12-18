@@ -286,7 +286,7 @@
     if (appriseUrls.trim()) appriseSaved = true;
     appriseUrls = '';
     try {
-      await API.post('/api/v1/notify/test', {});
+      await API.post('/api/v1/notify/test', {}, { timeoutMs: 0 });
       toast.ok('已发送测试推送，请检查对应渠道');
     } catch (err) {
       toast.fail('测试推送失败', err);
@@ -400,7 +400,9 @@
     )
       return;
     try {
-      const res = await API.post<{ tables: number; rows: number }>('/api/v1/import/json', parsed);
+      const res = await API.post<{ tables: number; rows: number }>('/api/v1/import/json', parsed, {
+        timeoutMs: 0
+      });
       say(`已导入 ${res.rows} 行，覆盖 ${res.tables} 张表`);
       await Promise.all([load(), refreshAll()]);
     } catch (err) {
@@ -410,7 +412,7 @@
 
   async function snapshot() {
     try {
-      await API.post('/api/v1/backup/snapshot', {});
+      await API.post('/api/v1/backup/snapshot', {}, { timeoutMs: 0 });
       // 列表刷新失败只说明「没看到新条目」，不能说快照也失败
       const b = await API.get<BackupItem[]>('/api/v1/backup/list').catch((err) => {
         toast.fail('读取备份列表失败', err);
@@ -440,7 +442,9 @@
   async function runAutoNow() {
     autoRunning = true;
     try {
-      const res = (await API.post('/api/v1/backup/auto/run', {})) as { status: BackupStatus };
+      const res = (await API.post('/api/v1/backup/auto/run', {}, { timeoutMs: 0 })) as {
+        status: BackupStatus;
+      };
       auto = res.status;
       const b = await API.get<BackupItem[]>('/api/v1/backup/list').catch((err) => {
         toast.fail('读取备份列表失败', err);
@@ -485,20 +489,7 @@
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const res = await fetch('/api/v1/backup/restore', {
-        method: 'POST',
-        headers: API.authHeaders(),
-        body: fd
-      });
-      if (!res.ok) {
-        let msg = res.statusText;
-        try {
-          msg = (await res.json()).error || msg;
-        } catch {
-          /* 非 JSON 响应体，沿用 statusText */
-        }
-        throw new Error(msg);
-      }
+      await API.postForm('/api/v1/backup/restore', fd);
       toast.ok('恢复完成，即将重新加载页面');
       // alert 原来是阻塞的，toast 不会：晚一点刷新才看得见这句，期间按钮保持「恢复中」
       setTimeout(() => location.reload(), 1500);
