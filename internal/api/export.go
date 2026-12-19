@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -47,7 +48,11 @@ func (a *API) exportCSV(w http.ResponseWriter, r *http.Request) {
 	f := store.ExportFilter{Year: year, PersonID: q.Get("person_id"), EventID: q.Get("event_id")}
 	head, rows, err := a.Store.ExportDetail(r.Context(), what, f)
 	if err != nil {
-		writeErr(w, 400, err.Error())
+		if strings.Contains(err.Error(), "不支持导出") {
+			writeErr(w, 400, "不支持导出该明细类型")
+			return
+		}
+		writeStoreErr(w, err)
 		return
 	}
 	name := "qiansi-" + what
@@ -105,7 +110,7 @@ func (a *API) importJSON(w http.ResponseWriter, r *http.Request) {
 	dec.UseNumber()
 	var d store.Dump
 	if err := dec.Decode(&d); err != nil {
-		writeErr(w, 400, "JSON 解析失败: "+err.Error())
+		writeErr(w, 400, "JSON 解析失败，请检查文件内容")
 		return
 	}
 	if d.App != store.DumpApp || d.Version != store.DumpVersion {

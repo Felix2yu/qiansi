@@ -50,7 +50,7 @@ func (a *API) uploadAttachment(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("图片超过 %d MB", maxUploadSize>>20))
 			return
 		}
-		writeErr(w, 400, "表单解析失败: "+err.Error())
+		writeErr(w, 400, "表单解析失败，请检查上传内容")
 		return
 	}
 	file, header, err := r.FormFile("file")

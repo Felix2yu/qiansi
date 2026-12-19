@@ -610,14 +610,14 @@ func (a *API) peopleImportVCard(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, vcardMaxBody)
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		writeErr(w, 400, "读取请求体失败: "+err.Error())
+		writeErr(w, 400, "读取请求体失败")
 		return
 	}
 	var req struct {
 		Text string `json:"text"`
 	}
 	if err := json.Unmarshal(body, &req); err != nil {
-		writeErr(w, 400, "请求格式错误: "+err.Error())
+		writeErr(w, 400, "请求格式错误，请检查 JSON 内容")
 		return
 	}
 	if strings.TrimSpace(req.Text) == "" {

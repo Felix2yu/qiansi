@@ -143,7 +143,7 @@ func (a *API) backupRestore(w http.ResponseWriter, r *http.Request) {
 				fmt.Sprintf("备份文件超过 %d MB", restoreMaxBody>>20))
 			return
 		}
-		writeErr(w, 400, "上传解析失败: "+err.Error())
+		writeErr(w, 400, "上传解析失败，请检查备份文件是否完整")
 		return
 	}
 	file, header, err := r.FormFile("file")
@@ -183,14 +183,14 @@ func (a *API) backupRestore(w http.ResponseWriter, r *http.Request) {
 	probe, err := db.Open(tmp)
 	if err != nil {
 		os.Remove(tmp)
-		writeErr(w, 400, "数据库无法打开: "+err.Error())
+		writeErr(w, 400, "数据库无法打开，请确认备份文件完整且可读")
 		return
 	}
 	var cnt int
 	if err := probe.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM people").Scan(&cnt); err != nil {
 		probe.Close()
 		os.Remove(tmp)
-		writeErr(w, 400, "数据库结构不符合预期: "+err.Error())
+		writeErr(w, 400, "数据库结构不符合预期")
 		return
 	}
 	probe.Close()

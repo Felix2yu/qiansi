@@ -266,9 +266,14 @@ func isConstraintErr(err error, kind string) bool {
 	return strings.Contains(err.Error(), kind+" constraint")
 }
 
+var errBadJSON = errors.New("请求体不是合法 JSON")
+
 func decode(r *http.Request, v any) error {
 	defer r.Body.Close()
-	return json.NewDecoder(r.Body).Decode(v)
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		return errBadJSON
+	}
+	return nil
 }
 
 func parseIntQuery(r *http.Request, name string, def int) int {
