@@ -47,10 +47,9 @@ func New(s *store.Store, cfg *config.Config) *API {
 	r.Use(api.csrfGuard)
 	r.Use(api.authGuard)
 
-	r.Get("/api/v1/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"status":"ok"}`))
-	})
+	// /healthz 是跨仓库统一探活入口（见 .github/docs/api-contract.md），/api/v1/health 保留为别名。
+	r.Get("/healthz", healthResponse)
+	r.Get("/api/v1/health", healthResponse)
 
 	api.registerAuth(r)
 	api.registerSettings(r)
@@ -80,12 +79,17 @@ func New(s *store.Store, cfg *config.Config) *API {
 
 func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) { a.Router.ServeHTTP(w, r) }
 
+func healthResponse(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Write([]byte(`{"status":"ok"}`))
+}
+
 // authGuard 可选的访问令牌校验。
 //
 // 未配置 QIANSI_TOKEN 时 /api 与 /uploads 完全放行，保持自托管单机场景的开箱即用；
 // MCP 端点例外：没有令牌时它自己返回 503，因为 MCP 客户端无法依赖浏览器同源，
 // 裸奔等于把整库只读权限交给同一网络里的任何进程。
-// 一旦配置，除 GET/HEAD /api/v1/health（探活用）外，所有 /api、/uploads 与 /mcp
+// 一旦配置，除 GET/HEAD /healthz 与 /api/v1/health（探活用）外，所有 /api、/uploads 与 /mcp
 // 请求都必须携带正确的 Bearer 令牌。
 // 静态资源（SPA 页面本身）不校验，因为页面不含数据。
 func (a *API) authGuard(next http.Handler) http.Handler {
@@ -97,7 +101,7 @@ func (a *API) authGuard(next http.Handler) http.Handler {
 		p := r.URL.Path
 		// 健康检查免鉴权：响应体是固定的 {"status":"ok"}，不含任何数据。
 		// 容器 HEALTHCHECK 与反代探活都只能裸访问，配了令牌也必须探得通。
-		if p == "/api/v1/health" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+		if (p == "/healthz" || p == "/api/v1/health") && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -220,11 +224,22 @@ func writeNotFound(w http.ResponseWriter, what string) {
 	writeErr(w, http.StatusNotFound, what+"不存在，可能已经在别处被删除")
 }
 
+// writeInternalErr 记录内部错误原文，对外只回通用文案；stage 非空时保留
+// 「哪一步失败」的前半句（如人物已保存但纪念日生成失败），细节只进日志。
+func writeInternalErr(w http.ResponseWriter, err error, stage string) {
+	log.Printf("[api] internal error stage=%q: %v", stage, err)
+	if stage == "" {
+		writeErr(w, http.StatusInternalServerError, "服务器内部错误，请稍后重试")
+		return
+	}
+	writeErr(w, http.StatusInternalServerError, stage+"，服务器内部错误，请稍后重试")
+}
+
 // writeStoreErr 把 store 返回的错误翻译成状态码与中文文案。
 //
 // 三种情况分别处理：目标行不存在 → 404（以前是 500 甚至 200 假成功）；
 // 约束冲突 → 400/409，这类是用户能自己纠正的，不该看到 SQLite 的英文原文；
-// 其余保持 500 + 原文，便于排查真正的内部错误。
+// 其余保持 500 + 通用文案，原文记日志。
 func writeStoreErr(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
@@ -242,7 +257,7 @@ func writeStoreErr(w http.ResponseWriter, err error) {
 		// "NOT NULL constraint failed: …"）对用户没有可操作性，还可能带出
 		// 内部结构。真码记服务端日志，响应只给一句人话。
 		log.Printf("[api] store error: %v", err)
-		writeErr(w, http.StatusInternalServerError, "服务器开小差了，请稍后重试")
+		writeErr(w, http.StatusInternalServerError, "服务器内部错误，请稍后重试")
 	}
 }
 

@@ -3,7 +3,6 @@ package api
 import (
 	"database/sql"
 	"errors"
-	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -194,7 +193,7 @@ func (a *API) peopleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	// 生日要能进入提醒与建议，落库后同步生成对应纪念日
 	if err := a.Store.SyncBirthdayAnniversary(r.Context(), &p); err != nil {
-		writeErr(w, 500, "人物已保存，但生日纪念日生成失败: "+err.Error())
+		writeInternalErr(w, err, "人物已保存，但生日纪念日生成失败")
 		return
 	}
 	writeJSON(w, 200, p)
@@ -242,7 +241,7 @@ func (a *API) peopleUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	// 生日改动要同步到纪念日；清空生日则移除此前自动生成的那条
 	if err := a.Store.SyncBirthdayAnniversary(r.Context(), &p); err != nil {
-		writeErr(w, 500, "人物已保存，但生日纪念日同步失败: "+err.Error())
+		writeInternalErr(w, err, "人物已保存，但生日纪念日同步失败")
 		return
 	}
 	writeJSON(w, 200, p)
@@ -276,7 +275,7 @@ func (a *API) peopleDeleteBulk(w http.ResponseWriter, r *http.Request) {
 	if len(ids) == 0 {
 		all, err := a.Store.PersonList(ctx, "", 0, 0, true, 0, 1<<30, 0)
 		if err != nil {
-			writeErr(w, 500, "加载联系人失败: "+err.Error())
+			writeInternalErr(w, err, "加载联系人失败")
 			return
 		}
 		ids = make([]string, 0, len(all))
@@ -293,7 +292,7 @@ func (a *API) peopleDeleteBulk(w http.ResponseWriter, r *http.Request) {
 			if isNoRows(err) {
 				continue // 这一条已经在别处删掉了，不算失败，也不该中断整批
 			}
-			writeErr(w, 500, fmt.Sprintf("删除联系人失败: %v", err))
+			writeInternalErr(w, err, "删除联系人失败")
 			return
 		}
 		deleted++

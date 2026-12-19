@@ -53,13 +53,13 @@ func (a *API) backupExport(w http.ResponseWriter, r *http.Request) {
 	// 会让「归档列表」出现非归档文件（虽不匹配 qiansi- 前缀而不被裁剪，但语义上不该同处一地）。
 	tmp := filepath.Join(a.Cfg.DataDir, "export-"+time.Now().Format("20060102150405")+".db")
 	if err := a.snapshotDB(r.Context(), tmp); err != nil {
-		writeErr(w, 500, "生成快照失败: "+err.Error())
+		writeInternalErr(w, err, "生成快照失败")
 		return
 	}
 	defer os.Remove(tmp)
 	f, err := os.Open(tmp)
 	if err != nil {
-		writeErr(w, 500, err.Error())
+		writeInternalErr(w, err, "")
 		return
 	}
 	defer f.Close()
@@ -73,7 +73,7 @@ func (a *API) backupExport(w http.ResponseWriter, r *http.Request) {
 func (a *API) backupSnapshot(w http.ResponseWriter, r *http.Request) {
 	path, err := a.archiveSnapshot(r.Context())
 	if err != nil {
-		writeErr(w, 500, err.Error())
+		writeInternalErr(w, err, "")
 		return
 	}
 	writeJSON(w, 200, map[string]string{"path": path})
@@ -160,7 +160,7 @@ func (a *API) backupRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		writeErr(w, 500, err.Error())
+		writeInternalErr(w, err, "")
 		return
 	}
 
@@ -168,13 +168,13 @@ func (a *API) backupRestore(w http.ResponseWriter, r *http.Request) {
 	tmp := filepath.Join(a.Cfg.DataDir, "restore-"+time.Now().Format("20060102150405")+".db")
 	out, err := os.Create(tmp)
 	if err != nil {
-		writeErr(w, 500, err.Error())
+		writeInternalErr(w, err, "")
 		return
 	}
 	if _, err := io.Copy(out, file); err != nil {
 		out.Close()
 		os.Remove(tmp)
-		writeErr(w, 500, err.Error())
+		writeInternalErr(w, err, "")
 		return
 	}
 	out.Close()
@@ -201,7 +201,7 @@ func (a *API) backupRestore(w http.ResponseWriter, r *http.Request) {
 		keep := filepath.Join(a.Cfg.Backups, "before-restore-"+time.Now().Format("20060102-150405")+".db")
 		if err := a.snapshotDB(r.Context(), keep); err != nil {
 			os.Remove(tmp)
-			writeErr(w, 500, "恢复前的安全归档失败，已中止（检查备份目录与磁盘空间）: "+err.Error())
+			writeInternalErr(w, err, "恢复前的安全归档失败，已中止（检查备份目录与磁盘空间）")
 			return
 		}
 	}
@@ -211,7 +211,7 @@ func (a *API) backupRestore(w http.ResponseWriter, r *http.Request) {
 		log.Printf("[backup] close db: %v", err)
 	}
 	if err := os.Rename(tmp, a.Cfg.DBPath); err != nil {
-		writeErr(w, 500, "替换数据库失败: "+err.Error())
+		writeInternalErr(w, err, "替换数据库失败")
 		return
 	}
 	// WAL 边车文件属于旧库，必须一并清除
@@ -221,11 +221,11 @@ func (a *API) backupRestore(w http.ResponseWriter, r *http.Request) {
 	// 5) 重新打开并补齐迁移
 	fresh, err := db.Open(a.Cfg.DBPath)
 	if err != nil {
-		writeErr(w, 500, "重新打开数据库失败: "+err.Error())
+		writeInternalErr(w, err, "重新打开数据库失败")
 		return
 	}
 	if err := db.RunMigrations(r.Context(), fresh); err != nil {
-		writeErr(w, 500, "迁移失败: "+err.Error())
+		writeInternalErr(w, err, "迁移失败")
 		return
 	}
 	// 换句柄必须走 UseDB：常驻的自动备份调度器每次执行时现取，
@@ -254,7 +254,7 @@ func (a *API) backupAutoSet(w http.ResponseWriter, r *http.Request) {
 	}
 	runner := a.backup
 	if err := runner.SaveSchedule(r.Context(), s); err != nil {
-		writeErr(w, 500, err.Error())
+		writeInternalErr(w, err, "")
 		return
 	}
 	// 配置变了，旧的排期时刻已失效，让下一次 tick 按新配置重算
@@ -266,7 +266,7 @@ func (a *API) backupAutoRun(w http.ResponseWriter, r *http.Request) {
 	runner := a.backup
 	path, err := runner.RunNow(r.Context(), time.Now())
 	if err != nil {
-		writeErr(w, 500, "备份失败: "+err.Error())
+		writeInternalErr(w, err, "备份失败")
 		return
 	}
 	st := runner.Status(r.Context(), time.Now())

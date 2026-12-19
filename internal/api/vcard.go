@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -649,7 +650,7 @@ func (a *API) peopleImportVCard(w http.ResponseWriter, r *http.Request) {
 	// 已有联系人用于去重
 	existing, err := a.Store.PersonList(ctx, "", 0, 0, true, 0, 1<<30, 0)
 	if err != nil {
-		writeErr(w, 500, "加载已有联系人失败: "+err.Error())
+		writeInternalErr(w, err, "加载已有联系人失败")
 		return
 	}
 	type key struct{ name, phone string }
@@ -679,10 +680,11 @@ func (a *API) peopleImportVCard(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if rollbackErr != nil {
-			writeErr(w, 500, fmt.Sprintf("%s：%v；部分新建的联系人未能撤回，请在回收站检查", msg, cause))
+			log.Printf("[api] vcard import rollback error: %v", rollbackErr)
+			writeInternalErr(w, cause, msg+"；部分新建的联系人未能撤回，请在回收站检查")
 			return
 		}
-		writeErr(w, 500, fmt.Sprintf("%s：%v；本次新建的联系人已撤回回收站", msg, cause))
+		writeInternalErr(w, cause, msg+"；本次新建的联系人已撤回回收站")
 	}
 	for _, card := range cards {
 		p, fields, ok := vCardToPerson(card)

@@ -83,7 +83,7 @@ func (a *API) uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	n, _ := io.ReadFull(file, head)
 	head = head[:n]
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		writeErr(w, 500, err.Error())
+		writeInternalErr(w, err, "")
 		return
 	}
 	mime := http.DetectContentType(head)
@@ -97,7 +97,7 @@ func (a *API) uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	outPath := filepath.Join(a.Cfg.Uploads, stored)
 	out, err := os.Create(outPath)
 	if err != nil {
-		writeErr(w, 500, err.Error())
+		writeInternalErr(w, err, "")
 		return
 	}
 	defer out.Close()
@@ -105,7 +105,7 @@ func (a *API) uploadAttachment(w http.ResponseWriter, r *http.Request) {
 	written, err := io.CopyN(out, file, maxUploadSize+1)
 	if err != nil && !errors.Is(err, io.EOF) {
 		os.Remove(outPath)
-		writeErr(w, 500, err.Error())
+		writeInternalErr(w, err, "")
 		return
 	}
 	if written > maxUploadSize {
@@ -164,7 +164,7 @@ func (a *API) notifyTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := notify.Push(r.Context(), urls, "牵丝 · 测试推送", "这是一条测试消息，收到说明渠道配置正确。"); err != nil {
-		writeErr(w, 500, "推送失败: "+err.Error())
+		writeInternalErr(w, err, "推送失败")
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true, "channels": len(urls)})
@@ -194,7 +194,7 @@ func registerDashboard(r chi.Router, a *API) {
 		r.Get("/stats", func(w http.ResponseWriter, r *http.Request) {
 			d, err := a.Store.DashboardStats(r.Context())
 			if err != nil {
-				writeErr(w, 500, err.Error())
+				writeInternalErr(w, err, "")
 				return
 			}
 			writeJSON(w, 200, d)
@@ -202,7 +202,7 @@ func registerDashboard(r chi.Router, a *API) {
 		r.Get("/timeline", func(w http.ResponseWriter, r *http.Request) {
 			list, err := a.Store.GlobalTimeline(r.Context(), parseIntQuery(r, "limit", 100))
 			if err != nil {
-				writeErr(w, 500, err.Error())
+				writeInternalErr(w, err, "")
 				return
 			}
 			writeJSON(w, 200, list)
@@ -210,7 +210,7 @@ func registerDashboard(r chi.Router, a *API) {
 		r.Get("/by-month", func(w http.ResponseWriter, r *http.Request) {
 			list, err := a.Store.StatsByMonth(r.Context(), parseIntQuery(r, "months", 12))
 			if err != nil {
-				writeErr(w, 500, err.Error())
+				writeInternalErr(w, err, "")
 				return
 			}
 			writeJSON(w, 200, list)
@@ -218,7 +218,7 @@ func registerDashboard(r chi.Router, a *API) {
 		r.Get("/grade-distribution", func(w http.ResponseWriter, r *http.Request) {
 			list, err := a.Store.GradeDistribution(r.Context())
 			if err != nil {
-				writeErr(w, 500, err.Error())
+				writeInternalErr(w, err, "")
 				return
 			}
 			writeJSON(w, 200, list)

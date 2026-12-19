@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -52,7 +53,8 @@ func writeHuozhiErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, huozhi.ErrUnauthorized):
 		writeErr(w, 502, "货殖拒绝了这个 API Key（未生成或已禁用），请到货殖设置里重新生成")
 	default:
-		writeErr(w, 502, err.Error())
+		log.Printf("[api] huozhi upstream error: %v", err)
+		writeErr(w, 502, "货殖服务暂不可用，请稍后重试")
 	}
 }
 

@@ -610,7 +610,7 @@ func TestAPISettingsDBErrors(t *testing.T) {
 			if strings.Contains(body, "closed") || strings.Contains(body, "sql:") {
 				t.Fatalf("500 正文泄漏了内部错误: %s", body)
 			}
-			if !strings.Contains(body, "服务器开小差了") {
+			if !strings.Contains(body, "服务器内部错误") {
 				t.Fatalf("body = %s", body)
 			}
 		})

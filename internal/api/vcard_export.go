@@ -172,7 +172,7 @@ func (a *API) peopleExportVCard(w http.ResponseWriter, r *http.Request) {
 		1<<30, 0,
 	)
 	if err != nil {
-		writeErr(w, 500, err.Error())
+		writeInternalErr(w, err, "")
 		return
 	}
 
@@ -181,7 +181,7 @@ func (a *API) peopleExportVCard(w http.ResponseWriter, r *http.Request) {
 	for _, p := range list {
 		fields, err := a.Store.PersonFieldList(r.Context(), p.ID)
 		if err != nil {
-			writeErr(w, 500, err.Error())
+			writeInternalErr(w, err, "")
 			return
 		}
 		sb.WriteString(personToVCard(p, fields))

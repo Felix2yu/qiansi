@@ -76,7 +76,7 @@ func (a *API) exportCSV(w http.ResponseWriter, r *http.Request) {
 func (a *API) exportJSON(w http.ResponseWriter, r *http.Request) {
 	d, err := a.Store.DumpAll(r.Context())
 	if err != nil {
-		writeErr(w, 500, "导出失败: "+err.Error())
+		writeInternalErr(w, err, "导出失败")
 		return
 	}
 	name := "qiansi-full-" + time.Now().Format("20060102-150405") + ".json"
@@ -114,7 +114,7 @@ func (a *API) importJSON(w http.ResponseWriter, r *http.Request) {
 	}
 	snapshot, err := a.archiveSnapshot(r.Context())
 	if err != nil {
-		writeErr(w, 500, "导入前归档当前数据失败: "+err.Error())
+		writeInternalErr(w, err, "导入前归档当前数据失败")
 		return
 	}
 	written, err := a.Store.RestoreAll(r.Context(), &d)
