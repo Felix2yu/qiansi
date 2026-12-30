@@ -49,8 +49,10 @@ type toolDef struct {
 	destructive bool
 }
 
-func (s *Server) registerTools(allowWrite bool) {
-	s.tools = []toolDef{
+// allTools 返回全部工具定义：只读在前，allowWrite 时追加写/改工具。
+// 工具实现保持 map[string]any 入参，协议层由官方 SDK 校验与转发。
+func allTools(allowWrite bool) []toolDef {
+	tools := []toolDef{
 		{
 			name: "qiansi_search",
 			description: "跨联系人、往来（事件）、对话、金钱、纪念日做一次全局检索。" +
@@ -183,41 +185,11 @@ func (s *Server) registerTools(allowWrite bool) {
 			run: toolGlobalTimeline,
 		},
 	}
-	s.byName = make(map[string]toolFunc, len(s.tools))
-	for _, t := range s.tools {
-		s.byName[t.name] = t.run
-	}
 	if allowWrite {
-		for _, t := range append(writeTools(), mutateTools()...) {
-			s.tools = append(s.tools, t)
-			s.byName[t.name] = t.run
-		}
+		tools = append(tools, writeTools()...)
+		tools = append(tools, mutateTools()...)
 	}
-}
-
-func (s *Server) toolDescriptors() []map[string]any {
-	out := make([]map[string]any, 0, len(s.tools))
-	for _, t := range s.tools {
-		readOnly := !t.write
-		idempotent := t.idempotent
-		if readOnly {
-			idempotent = true
-		}
-		out = append(out, map[string]any{
-			"name":        t.name,
-			"description": t.description,
-			"inputSchema": t.schema,
-			// 写工具 readOnlyHint=false：客户端会据此在调用前向用户确认；
-			// 删除类再标 destructiveHint，提示后果不可逆（牵丝实际是软删除）。
-			"annotations": map[string]any{
-				"readOnlyHint":    readOnly,
-				"destructiveHint": t.destructive,
-				"idempotentHint":  idempotent,
-				"openWorldHint":   false,
-			},
-		})
-	}
-	return out
+	return tools
 }
 
 // ===== 工具实现 =====

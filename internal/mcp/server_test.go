@@ -26,6 +26,7 @@ func do(t *testing.T, h http.Handler, token, body string) *httptest.ResponseReco
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -287,7 +288,7 @@ func TestUnknownToolAndMethod(t *testing.T) {
 	if resp := decodeResp(t, rec); resp.Error == nil || resp.Error.Code != codeInvalidParams {
 		t.Fatalf("unknown tool error = %+v", resp.Error)
 	}
-	rec = do(t, h, testToken, `{"jsonrpc":"2.0","id":4,"method":"resources/list"}`)
+	rec = do(t, h, testToken, `{"jsonrpc":"2.0","id":4,"method":"no/such-method"}`)
 	if resp := decodeResp(t, rec); resp.Error == nil || resp.Error.Code != codeMethodNotFound {
 		t.Fatalf("unknown method error = %+v", resp.Error)
 	}
@@ -577,6 +578,7 @@ func TestTransportGuards(t *testing.T) {
 	// 非 JSON Content-Type。
 	req = httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{}`))
 	req.Header.Set("Content-Type", "text/plain")
+	req.Header.Set("Accept", "application/json, text/event-stream")
 	req.Header.Set("Authorization", "Bearer "+testToken)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -599,6 +601,7 @@ func TestTransportGuards(t *testing.T) {
 	// 未知协议版本头。
 	req = httptest.NewRequest(http.MethodPost, "/mcp", bytes.NewReader([]byte(`{"jsonrpc":"2.0","id":1,"method":"ping"}`)))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
 	req.Header.Set("Authorization", "Bearer "+testToken)
 	req.Header.Set("MCP-Protocol-Version", "1999-01-01")
 	rec = httptest.NewRecorder()

@@ -28,6 +28,9 @@
 
 ## 3. 协议与传输
 
+- 实现：官方 `github.com/modelcontextprotocol/go-sdk`（与全家桶同版本），无状态 + JSON 响应；
+  toolDef 的 write/idempotent/destructive 映射为 `ToolAnnotations`（`readOnlyHint` 等）。
+  客户端请求需带 `Accept: application/json, text/event-stream`（Streamable HTTP 规范要求）。
 - 协议版本：`2025-06-18`，兼容 `2025-03-26`、`2024-11-05`（`initialize` 协商，未知版本回落到服务端版本）。
 - 传输：Streamable HTTP，仅 `POST /mcp`，请求与响应都是 `application/json`。
 - 方法：`initialize`、`ping`、`tools/list`、`tools/call`；通知（无 `id`）统一回 `202` 空响应。
