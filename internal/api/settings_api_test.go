@@ -335,6 +335,11 @@ func TestAPISettingsSecretMasked(t *testing.T) {
 	if got := s.get("/api/v1/settings/")["huozhi_api_key"]; got != "__masked__" {
 		t.Fatalf("轮换后仍应脱敏, got %v", got)
 	}
+	// apprise URL 需要保存后仍可读可改，不脱敏
+	s.do(http.MethodPost, "/api/v1/settings/bulk", map[string]string{"apprise_urls": "bark://host/key"})
+	if got := s.get("/api/v1/settings/")["apprise_urls"]; got != "bark://host/key" {
+		t.Fatalf("apprise_urls 应明文回显, got %v", got)
+	}
 }
 
 func TestAPISettingsCategoriesCRUD(t *testing.T) {

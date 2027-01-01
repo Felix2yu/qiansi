@@ -49,9 +49,6 @@
 
   let settings = $state<Record<string, string>>({});
   let appriseUrls = $state('');
-  // apprise URL 内嵌各平台 token，与货殖密钥同一套脱敏语义：
-  // GET 只回哨兵值，表单留空；输入新内容 = 整体替换，清空走单独按钮
-  let appriseSaved = $state(false);
   let pushHour = $state(9);
 
   // 货殖对接：地址与密钥都存在 settings 表里，密钥只在本机服务端使用。
@@ -130,8 +127,7 @@
     });
     if (s) {
       settings = s;
-      appriseSaved = s['apprise_urls'] === '__masked__';
-      appriseUrls = '';
+      appriseUrls = s['apprise_urls'] || '';
       pushHour = parseInt(s['push_time_hour'] || '9', 10);
       selfId = s['self_person_id'] || '';
       selfSaved = selfId;
@@ -234,12 +230,11 @@
     load();
   });
 
-  // 推送渠道内容为空时不带 apprise_urls 键：可能是「没改」也可能是「已保存待替换」，
-  // 只有用户真输了内容才整体替换；清空走 clearApprise 的显式动作
   function notifyPayload(): Record<string, string> {
-    const payload: Record<string, string> = { push_time_hour: String(pushHour) };
-    if (appriseUrls.trim()) payload.apprise_urls = appriseUrls.trim();
-    return payload;
+    return {
+      push_time_hour: String(pushHour),
+      apprise_urls: appriseUrls.trim()
+    };
   }
 
   async function saveNotify() {
@@ -249,8 +244,7 @@
       toast.fail('保存推送设置失败', err);
       return;
     }
-    if (appriseUrls.trim()) appriseSaved = true;
-    appriseUrls = '';
+    appriseUrls = appriseUrls.trim();
     toast.ok('已保存推送设置');
   }
 
@@ -270,7 +264,6 @@
       toast.fail('清空失败', err);
       return;
     }
-    appriseSaved = false;
     appriseUrls = '';
     toast.ok('已清空推送渠道');
   }
@@ -283,8 +276,6 @@
       toast.fail('保存推送设置失败', err);
       return;
     }
-    if (appriseUrls.trim()) appriseSaved = true;
-    appriseUrls = '';
     try {
       await API.post('/api/v1/notify/test', {}, { timeoutMs: 0 });
       toast.ok('已发送测试推送，请检查对应渠道');
@@ -720,17 +711,10 @@
       </h2>
       <div class="q-divider"></div>
       <h3 class="q-label">多渠道通知（apprise URL）</h3>
-      {#if appriseSaved}
-        <p class="q-hint !mt-0">
-          已保存推送渠道（含 token，不再回显）。输入新内容保存即整体替换；要移除请点「清空渠道」。
-        </p>
-      {/if}
       <textarea
         bind:value={appriseUrls}
         class="q-textarea h-28 font-mono"
-        placeholder={appriseSaved
-          ? '留空 = 保留已保存的渠道'
-          : '每行一个 URL，如：&#10;bark://host/key&#10;feishu://...&#10;tgram://token/chat'}
+        placeholder="每行一个 URL，如：&#10;bark://host/key&#10;feishu://...&#10;tgram://token/chat"
       ></textarea>
       <!-- 窄屏放不下整行时宁可让按钮整块换行，也不能压进按钮里把「测试推送」拆成两行 -->
       <div class="mt-3 flex flex-wrap items-center gap-2">
@@ -747,7 +731,7 @@
         />
         <button class="q-btn q-btn--primary shrink-0" onclick={saveNotify}>保存</button>
         <button class="q-btn q-btn--ghost shrink-0" onclick={testNotify}>测试推送</button>
-        {#if appriseSaved}
+        {#if appriseUrls.trim()}
           <button class="q-btn q-btn--danger-ghost shrink-0" onclick={clearApprise}>
             清空渠道
           </button>
