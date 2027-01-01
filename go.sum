@@ -1,7 +1,7 @@
 fiatjaf.com/nostr v0.0.0-20261224050349-8f05cbee13c1 h1:tg0VQygyrg7q3fmuYM1lFSuZYitRB9CDzGFHud2KWKg=
 fiatjaf.com/nostr v0.0.0-20261224050349-8f05cbee13c1/go.mod h1:b1EIUDnd133Ie8Pg8O/biaKdFyCMz28aD4n64g1GqvM=
-github.com/6tail/lunar-go v1.4.8 h1:zoyDiVRdD8fyf2EDu0DzhAxgRfTr4Bm+PgIMo/xEs7s=
-github.com/6tail/lunar-go v1.4.8/go.mod h1:mMvCby9aWTSmsZjnv+5EOW7taJFV4RsjNcQLRl/3whY=
+github.com/6tail/lunar-go v1.4.9 h1:fOa4Q/4QX1y+OPgpiY63zXpVxnGd2jfBVneOPy9+HWU=
+github.com/6tail/lunar-go v1.4.9/go.mod h1:mMvCby9aWTSmsZjnv+5EOW7taJFV4RsjNcQLRl/3whY=
 github.com/Azure/go-amqp v1.7.0 h1:9VlH/LEWr386XWWJRNON0eslFqSClYBXP4HewvIqkDQ=
 github.com/Azure/go-amqp v1.7.0/go.mod h1:pCJaHsvRlmmFUpxyQbh2qPkUFqYJeRBTqJSHKJadvPg=
 github.com/Felix2yu/apprise v0.4.3-1 h1:5khw8Wfy/lKIAY+5BSZhLtJR9+/8Tf/pEF5ead2bIJ8=
